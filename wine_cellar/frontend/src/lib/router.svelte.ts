@@ -6,13 +6,15 @@ export type Route =
   | { name: "add" }
   | { name: "wine"; id: number }
   | { name: "edit"; id: number }
-  | { name: "system" };
+  | { name: "system" }
+  | { name: "settings" };
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const id = Number(parts[1]);
   if (parts[0] === "add") return { name: "add" };
   if (parts[0] === "system") return { name: "system" };
+  if (parts[0] === "settings") return { name: "settings" };
   if (parts[0] === "wine" && Number.isInteger(id)) {
     return parts[2] === "edit" ? { name: "edit", id } : { name: "wine", id };
   }

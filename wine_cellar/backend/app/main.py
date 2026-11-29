@@ -2,10 +2,12 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import httpx
 import httpx2
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.ai import AiService, AiServiceConfig, AiSettingsStore
@@ -15,6 +17,7 @@ from app.db import Database
 from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
 from app.labels import LabelStore
 from app.system_check import Check, run_system_check
+from app.users import AdminCheck, everyone_is_admin, ha_admin_check
 from app.wines import build_router as wines_router
 from app.wines import reset_pending_profiles
 
@@ -29,15 +32,28 @@ class Settings:
     ai_task_entity: str = ""
     ai_daily_limit: int = 30
     media_dir: Path = Path("/media")
+    # In Home Assistant: the Supervisor's address; requests from anywhere else are refused,
+    # because only the Supervisor sets the trusted X-Remote-User-* headers.
+    trusted_proxy: str | None = None
 
 
 def create_app(
     settings: Settings,
     ha_transport: httpx.AsyncBaseTransport | None = None,
     anthropic_transport: httpx2.AsyncBaseTransport | None = None,
+    admin_check: AdminCheck | None = None,
 ) -> FastAPI:
     """Build the app. Tests pass transports to stand in for Home Assistant and Anthropic."""
     app = FastAPI(title="Wine Cellar", version=settings.version)
+
+    if settings.trusted_proxy:
+
+        @app.middleware("http")
+        async def only_the_supervisor(request: Request, call_next: Any) -> Response:
+            if request.client is None or request.client.host != settings.trusted_proxy:
+                return JSONResponse({"detail": "forbidden"}, status_code=403)
+            response: Response = await call_next(request)
+            return response
     db = Database(settings.db_path)
     labels = LabelStore(settings.media_dir)
 
@@ -61,7 +77,13 @@ def create_app(
         reset_pending_profiles(conn)
     app.include_router(wines_router(db, labels, ai))
     app.include_router(capture_router(ai, labels, db))
-    app.include_router(ai_settings_router(ai))
+    if admin_check is None:
+        admin_check = (
+            ha_admin_check(settings.supervisor_token)
+            if settings.supervisor_token
+            else everyone_is_admin
+        )
+    app.include_router(ai_settings_router(ai, admin_check))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

@@ -85,6 +85,24 @@ export interface FillResult {
   detail: string;
 }
 
+export type AiProvider = "ha" | "anthropic";
+
+export interface AiSettings {
+  provider: AiProvider;
+  anthropic_model: string;
+  /** e.g. "sk-ant-…1234"; the key itself never comes back from the app. */
+  anthropic_key_hint: string | null;
+  calls_today: number;
+  daily_limit: number;
+}
+
+export interface AiSettingsChange {
+  provider: AiProvider;
+  anthropic_model: string;
+  /** Only when the user typed a new key; otherwise the stored key is kept. */
+  anthropic_api_key?: string;
+}
+
 export class ApiError extends Error {
   constructor(public status: number) {
     super(`HTTP ${status}`);
@@ -103,6 +121,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   health: () => request<{ status: string; version: string }>("api/health"),
+  me: () => request<{ is_admin: boolean }>("api/me"),
+  getAiSettings: () => request<AiSettings>("api/ai-settings"),
+  saveAiSettings: (change: AiSettingsChange) =>
+    request<AiSettings>("api/ai-settings", { method: "PUT", body: JSON.stringify(change) }),
+  testAi: () =>
+    request<{ status: AiStatus; detail: string }>("api/ai-settings/test", { method: "POST" }),
   systemCheck: async () =>
     (await request<{ checks: Check[] }>("api/system-check", { method: "POST" })).checks,
 

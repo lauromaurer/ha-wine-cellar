@@ -2,6 +2,7 @@
   import { api } from "./lib/api";
   import { i18n, LANGS, setLang, t } from "./lib/i18n.svelte";
   import { router } from "./lib/router.svelte";
+  import AiSettings from "./routes/AiSettings.svelte";
   import SystemCheck from "./routes/SystemCheck.svelte";
   import WineDetail from "./routes/WineDetail.svelte";
   import WineForm from "./routes/WineForm.svelte";
@@ -9,6 +10,10 @@
 
   let version = $state("");
   api.health().then((h) => (version = h.version), () => (version = "?"));
+
+  // Only HA administrators see the AI settings (the app checks it again on every request).
+  let isAdmin = $state(false);
+  api.me().then((me) => (isAdmin = me.is_admin), () => (isAdmin = false));
 
   const route = $derived(router.route);
 </script>
@@ -40,6 +45,8 @@
     {#key route.id}<WineDetail id={route.id} />{/key}
   {:else if route.name === "system"}
     <SystemCheck />
+  {:else if route.name === "settings"}
+    <AiSettings />
   {/if}
 
   <footer class="muted">
@@ -49,6 +56,7 @@
       {/each}
     </div>
     <a href="#/system">{t("nav.system")}</a>
+    {#if isAdmin}<a href="#/settings">⚙ {t("nav.settings")}</a>{/if}
     {#if version}<span>{t("app.version", { version })}</span>{/if}
   </footer>
 </main>

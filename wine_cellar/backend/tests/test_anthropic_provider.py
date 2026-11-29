@@ -23,8 +23,14 @@ def client_with(
     import httpx
 
     ha_transport = httpx.MockTransport((ha or FakeHomeAssistant()).handle)
+    async def everyone_is_admin(user_id: str | None) -> bool:
+        return True
+
     app = create_app(
-        in_ha(tmp_path, **settings), ha_transport=ha_transport, anthropic_transport=anthropic.transport()
+        in_ha(tmp_path, **settings),
+        ha_transport=ha_transport,
+        anthropic_transport=anthropic.transport(),
+        admin_check=everyone_is_admin,
     )
     return TestClient(app)
 

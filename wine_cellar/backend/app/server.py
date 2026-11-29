@@ -41,6 +41,8 @@ def settings_from_env() -> Settings:
         supervisor_token=os.environ.get("SUPERVISOR_TOKEN") or None,
         # Development only: point the app at a stand-in Home Assistant.
         ha_url=os.environ.get("HA_URL", SUPERVISOR_CORE_API),
+        # Inside HA only the Supervisor (Ingress) may connect; locally anyone on this machine.
+        trusted_proxy="172.30.32.2" if os.environ.get("SUPERVISOR_TOKEN") and not os.environ.get("HA_URL") else None,
         ai_task_entity=str(options.get("ai_task_entity") or ""),
         ai_daily_limit=_int_option(options, "ai_daily_limit", 30),
         media_dir=Path(os.environ.get("MEDIA_DIR", "/media")),
