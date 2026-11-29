@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.db import Database
 from app.users import AdminCheck, require_admin
-from app.wines import WineType
+from app.wines import WineType, label_url
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 
@@ -105,7 +105,7 @@ class BoxView(Box):
 class Cellar(BaseModel):
     racks: list[RackView]
     boxes: list[BoxView]
-    unplaced: list[CellarBottle]  # in the cellar, but without a place yet
+    not_placed: list[CellarBottle]  # in the cellar, but without a place yet
 
 
 class LayoutRefused(Exception):
@@ -221,6 +221,8 @@ def delete_rack(conn: sqlite3.Connection, rack_id: int) -> None:
         raise LayoutRefused("rack_not_found", 404)
     if conn.execute("SELECT 1 FROM bottle WHERE rack_id = ? LIMIT 1", (rack_id,)).fetchone():
         raise LayoutRefused("rack_not_empty")
+    # prev_rack_id is cleared by ON DELETE SET NULL; its Row must go with it.
+    conn.execute("UPDATE bottle SET prev_rack_row = NULL WHERE prev_rack_id = ?", (rack_id,))
     conn.execute("DELETE FROM rack WHERE id = ?", (rack_id,))
 
 
@@ -358,33 +360,25 @@ _SELECT_CELLAR_BOTTLES = """
 
 def _cellar_bottle(row: sqlite3.Row) -> CellarBottle:
     data = dict(row)
-    image = data.pop("label_image")
-    data["label_url"] = f"api/wines/{data['wine_id']}/label?v={image}" if image else None
+    data["label_url"] = label_url(data["wine_id"], data.pop("label_image"))
     return CellarBottle.model_validate(data)
 
 
 def get_cellar(conn: sqlite3.Connection) -> Cellar:
     racks = [
-        RackView(**dict(r), bottles=[[] for _ in range(r["rows"])])
-        for r in conn.execute("SELECT * FROM rack ORDER BY sort, id")
+        RackView(**dict(rack), bottles=[[] for _ in range(rack["rows"])])
+        for rack in conn.execute("SELECT * FROM rack ORDER BY sort, id")
     ]
     boxes = [
-        BoxView(
-            **{k: r[k] for k in ("id", "name", "wine_id", "capacity", "sort")},
-            producer=r["producer"],
-            wine_name=r["wine_name"],
-            vintage=r["vintage"],
-            type=r["type"],
-            bottles=[],
-        )
-        for r in conn.execute(
-            """SELECT x.*, w.producer, w.name AS wine_name, w.vintage, w.type
-               FROM box x JOIN wine w ON w.id = x.wine_id ORDER BY x.sort, x.id"""
+        BoxView(**dict(box), bottles=[])
+        for box in conn.execute(
+            """SELECT box.*, wine.producer, wine.name AS wine_name, wine.vintage, wine.type
+               FROM box JOIN wine ON wine.id = box.wine_id ORDER BY box.sort, box.id"""
         )
     ]
-    rack_by_id = {r.id: r for r in racks}
-    box_by_id = {b.id: b for b in boxes}
-    unplaced = []
+    rack_by_id = {rack.id: rack for rack in racks}
+    box_by_id = {box.id: box for box in boxes}
+    not_placed = []
     for row in conn.execute(_SELECT_CELLAR_BOTTLES):
         bottle = _cellar_bottle(row)
         if row["rack_id"] is not None:
@@ -392,8 +386,8 @@ def get_cellar(conn: sqlite3.Connection) -> Cellar:
         elif row["box_id"] is not None:
             box_by_id[row["box_id"]].bottles.append(bottle)
         else:
-            unplaced.append(bottle)
-    return Cellar(racks=racks, boxes=boxes, unplaced=unplaced)
+            not_placed.append(bottle)
+    return Cellar(racks=racks, boxes=boxes, not_placed=not_placed)
 
 
 # --- Routes -------------------------------------------------------------------------------

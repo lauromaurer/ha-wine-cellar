@@ -134,7 +134,7 @@ export interface Cellar {
   racks: RackView[];
   boxes: BoxView[];
   /** In the cellar, but without a place yet. */
-  unplaced: CellarBottle[];
+  not_placed: CellarBottle[];
 }
 
 /** Where to put a Bottle; an empty object takes it out of its place. */

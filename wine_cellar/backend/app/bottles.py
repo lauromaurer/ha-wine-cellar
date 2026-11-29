@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 from app.cellar import LayoutRefused, LocationIn, place_bottle
 from app.db import Database
-from app.wines import UserHeader, WineDetail, WineType, get_wine
+from app.wines import UserHeader, WineDetail, WineType, get_wine, label_url
 
 BottleState = Literal["cellar", "opened", "drunk"]
 EventType = Literal["opened", "put_back", "finished"]
@@ -120,8 +120,7 @@ def list_opened(conn: sqlite3.Connection) -> list[OpenedBottle]:
     result = []
     for row in rows:
         data = dict(row)
-        image = data.pop("label_image")
-        data["label_url"] = f"api/wines/{data['wine_id']}/label?v={image}" if image else None
+        data["label_url"] = label_url(data["wine_id"], data.pop("label_image"))
         result.append(OpenedBottle.model_validate(data))
     return result
 

@@ -30,7 +30,7 @@ def wine(client: TestClient, producer: str, count: int, type: str = "red") -> li
 
 def wine_id_of(client: TestClient, bottle_id: int) -> int:
     cellar = client.get("/api/cellar").json()
-    every = [b for b in cellar["unplaced"]]
+    every = [b for b in cellar["not_placed"]]
     every += [b for r in cellar["racks"] for row in r["bottles"] for b in row]
     every += [b for x in cellar["boxes"] for b in x["bottles"]]
     return int(next(b["wine_id"] for b in every if b["id"] == bottle_id))
@@ -63,7 +63,7 @@ def test_a_placed_bottle_fills_its_row_in_the_cellar_view(tmp_path: Path) -> Non
     assert place(client, first, rack_id=rack_id, row=5) == 200
 
     assert row_ids(client, 0, 5) == [first]
-    assert [b["id"] for b in client.get("/api/cellar").json()["unplaced"]] == [second]
+    assert [b["id"] for b in client.get("/api/cellar").json()["not_placed"]] == [second]
 
 
 def test_a_full_row_takes_no_further_bottle(tmp_path: Path) -> None:
@@ -125,7 +125,7 @@ def test_moving_a_bottle_frees_its_old_place(tmp_path: Path) -> None:
     assert row_ids(client, 0, 4) == []
     assert place(client, barolo[0]) == 200  # no place: back to "not placed"
     cellar = client.get("/api/cellar").json()
-    assert [b["id"] for b in cellar["unplaced"]] == [barolo[0]]
+    assert [b["id"] for b in cellar["not_placed"]] == [barolo[0]]
     assert cellar["boxes"][0]["bottles"] == []
 
 
@@ -154,7 +154,7 @@ def test_opening_frees_the_place_and_put_back_returns_the_bottle_there(tmp_path:
     assert row_ids(client, 0, 5) == [bottle]
 
 
-def test_put_back_leaves_the_bottle_unplaced_when_its_place_is_taken(tmp_path: Path) -> None:
+def test_put_back_leaves_the_bottle_not_placed_when_its_place_is_taken(tmp_path: Path) -> None:
     client = client_for(tmp_path)
     barolo = wine(client, "Vietti", 3)
     rack_id = rack(client, per_row=1)
@@ -171,10 +171,10 @@ def test_put_back_leaves_the_bottle_unplaced_when_its_place_is_taken(tmp_path: P
     cellar = client.get("/api/cellar").json()
     assert row_ids(client, 0, 1) == [barolo[2]]
     assert [b["id"] for b in cellar["boxes"][0]["bottles"]] == [barolo[1]]  # the box was free
-    assert [b["id"] for b in cellar["unplaced"]] == [barolo[0]]
+    assert [b["id"] for b in cellar["not_placed"]] == [barolo[0]]
 
 
-def test_put_back_after_the_rack_was_deleted_leaves_the_bottle_unplaced(tmp_path: Path) -> None:
+def test_put_back_after_the_rack_was_deleted_leaves_the_bottle_not_placed(tmp_path: Path) -> None:
     client = client_for(tmp_path)
     [bottle] = wine(client, "Vietti", 1)
     rack_id = rack(client)
@@ -184,7 +184,7 @@ def test_put_back_after_the_rack_was_deleted_leaves_the_bottle_unplaced(tmp_path
 
     assert client.post(f"/api/bottles/{bottle}/put-back").status_code == 200
 
-    assert [b["id"] for b in client.get("/api/cellar").json()["unplaced"]] == [bottle]
+    assert [b["id"] for b in client.get("/api/cellar").json()["not_placed"]] == [bottle]
 
 
 def test_a_finished_bottle_forgets_its_place(tmp_path: Path) -> None:
@@ -254,7 +254,7 @@ def test_a_rack_shrunk_while_placing_refuses_the_row_instead_of_failing(
     response = client.put(f"/api/bottles/{bottle}/location", json={"rack_id": rack_id, "row": 10})
 
     assert (response.status_code, response.json()["detail"]) == (422, "row_outside_rack")
-    assert [b["id"] for b in client.get("/api/cellar").json()["unplaced"]] == [bottle]
+    assert [b["id"] for b in client.get("/api/cellar").json()["not_placed"]] == [bottle]
 
 
 def test_a_bottle_placed_while_the_rack_shrinks_keeps_the_rack_from_shrinking(

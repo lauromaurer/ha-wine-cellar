@@ -2,7 +2,7 @@
   // "Keller einrichten": create, change, order and delete Racks and Boxes (admins only;
   // the app refuses everyone else, this page only hides the forms).
   import { api, type BoxView, type Cellar, type RackView, type Wine } from "../lib/api";
-  import { errorText } from "../lib/cellar";
+  import { Action } from "../lib/action.svelte";
   import { t } from "../lib/i18n.svelte";
   import { toLabelJpeg } from "../lib/image";
   import TypeDot from "../lib/TypeDot.svelte";
@@ -16,8 +16,7 @@
   let cellar = $state<Cellar | null>(null);
   let wines = $state<Wine[]>([]);
   let status = $state<"loading" | "ready" | "forbidden" | "failed">("loading");
-  let busy = $state(false);
-  let message = $state("");
+  const action = new Action();
   /** The Rack or Box whose form is open, and the one waiting for "really delete?". */
   let editing = $state<string | null>(null);
   let deleting = $state<string | null>(null);
@@ -38,26 +37,19 @@
   }
   load();
 
-  async function act(work: () => Promise<unknown>): Promise<void> {
-    if (busy) return;
-    busy = true;
-    message = "";
-    try {
+  function act(work: () => Promise<unknown>): Promise<void> {
+    return action.run(async () => {
       await work();
       closeForm();
       deleting = null;
       cellar = await api.getCellar();
-    } catch (err) {
-      message = errorText(err);
-    } finally {
-      busy = false;
-    }
+    });
   }
 
   function editRack(rack: RackView): void {
     draft = { ...draft, name: rack.name, rows: rack.rows, per_row: rack.per_row };
     editing = `rack-${rack.id}`;
-    message = "";
+    action.message = "";
   }
 
   function editBox(box: BoxView | null): void {
@@ -65,7 +57,7 @@
       ? { ...draft, name: box.name, wine_id: box.wine_id, capacity: box.capacity }
       : { ...draft, name: "", wine_id: 0, capacity: 6 };
     editing = box ? `box-${box.id}` : "box-new";
-    message = "";
+    action.message = "";
   }
 
   function wineLabel(wine: Wine): string {
@@ -107,7 +99,7 @@
     draft = { ...draft, name: "", rows: 13, per_row: 8 };
     photoUrl = URL.createObjectURL(file);
     editing = "rack-new";
-    message = "";
+    action.message = "";
     counting = true;
     try {
       const proposal = await api.rackFromPhoto(await api.uploadDraft(await toLabelJpeg(file)));
@@ -137,7 +129,7 @@
 {:else if status === "failed"}
   <p class="error" role="alert">{t("load.error")} <button class="link" onclick={load}>{t("load.retry")}</button></p>
 {:else if cellar}
-  {#if message}<p class="error" role="alert">{message}</p>{/if}
+  {#if action.message}<p class="error" role="alert">{action.message}</p>{/if}
 
   <section class="card">
     <h3>{t("setup.racks")}</h3>
@@ -153,7 +145,7 @@
         <label>{t("setup.perRow")}<input type="number" bind:value={draft.per_row} min="1" max="50" required disabled={counting} /></label>
         <div class="buttons">
           <button type="button" onclick={closeForm}>{t("form.cancel")}</button>
-          <button class="primary" disabled={busy || counting}>{t("form.save")}</button>
+          <button class="primary" disabled={action.busy || counting}>{t("form.save")}</button>
         </div>
       </form>
     {/snippet}
@@ -172,13 +164,13 @@
                 </small>
               </span>
               <div class="tools">
-                <button onclick={() => act(() => api.orderRacks(moved(cellar!.racks, i, -1)))} disabled={i === 0 || busy} aria-label={t("setup.up")}>↑</button>
-                <button onclick={() => act(() => api.orderRacks(moved(cellar!.racks, i, 1)))} disabled={i === cellar.racks.length - 1 || busy} aria-label={t("setup.down")}>↓</button>
+                <button onclick={() => act(() => api.orderRacks(moved(cellar!.racks, i, -1)))} disabled={i === 0 || action.busy} aria-label={t("setup.up")}>↑</button>
+                <button onclick={() => act(() => api.orderRacks(moved(cellar!.racks, i, 1)))} disabled={i === cellar.racks.length - 1 || action.busy} aria-label={t("setup.down")}>↓</button>
                 <button onclick={() => editRack(rack)}>{t("setup.edit")}</button>
                 {#if deleting === `rack-${rack.id}`}
-                  <button class="danger" onclick={() => act(() => api.deleteRack(rack.id))} disabled={busy}>{t("setup.deleteYes")}</button>
+                  <button class="danger" onclick={() => act(() => api.deleteRack(rack.id))} disabled={action.busy}>{t("setup.deleteYes")}</button>
                 {:else}
-                  <button class="quiet-danger" onclick={() => ((deleting = `rack-${rack.id}`), (message = ""))}>{t("setup.delete")}</button>
+                  <button class="quiet-danger" onclick={() => ((deleting = `rack-${rack.id}`), (action.message = ""))}>{t("setup.delete")}</button>
                 {/if}
               </div>
             </div>
@@ -196,10 +188,10 @@
       </div>
     {:else}
       <div class="add">
-        <button class="dashed" onclick={() => act(() => api.createRack({ rows: 13, per_row: 8 }))} disabled={busy}>
+        <button class="dashed" onclick={() => act(() => api.createRack({ rows: 13, per_row: 8 }))} disabled={action.busy}>
           + {t("setup.addRack")}
         </button>
-        <button class="dashed" onclick={() => camera?.click()} disabled={busy}>{t("setup.photo.button")}</button>
+        <button class="dashed" onclick={() => camera?.click()} disabled={action.busy}>{t("setup.photo.button")}</button>
       </div>
       <p class="muted hint">{t("setup.photo.hint")}</p>
     {/if}
@@ -223,7 +215,7 @@
         <label>{t("setup.capacity")}<input type="number" bind:value={draft.capacity} min="1" max="500" required /></label>
         <div class="buttons">
           <button type="button" onclick={() => (editing = null)}>{t("form.cancel")}</button>
-          <button class="primary" disabled={busy || !draft.wine_id}>{t("form.save")}</button>
+          <button class="primary" disabled={action.busy || !draft.wine_id}>{t("form.save")}</button>
         </div>
       </form>
     {/snippet}
@@ -243,13 +235,13 @@
                 </small>
               </span>
               <div class="tools">
-                <button onclick={() => act(() => api.orderBoxes(moved(cellar!.boxes, i, -1)))} disabled={i === 0 || busy} aria-label={t("setup.up")}>↑</button>
-                <button onclick={() => act(() => api.orderBoxes(moved(cellar!.boxes, i, 1)))} disabled={i === cellar.boxes.length - 1 || busy} aria-label={t("setup.down")}>↓</button>
+                <button onclick={() => act(() => api.orderBoxes(moved(cellar!.boxes, i, -1)))} disabled={i === 0 || action.busy} aria-label={t("setup.up")}>↑</button>
+                <button onclick={() => act(() => api.orderBoxes(moved(cellar!.boxes, i, 1)))} disabled={i === cellar.boxes.length - 1 || action.busy} aria-label={t("setup.down")}>↓</button>
                 <button onclick={() => editBox(box)}>{t("setup.edit")}</button>
                 {#if deleting === `box-${box.id}`}
-                  <button class="danger" onclick={() => act(() => api.deleteBox(box.id))} disabled={busy}>{t("setup.deleteYes")}</button>
+                  <button class="danger" onclick={() => act(() => api.deleteBox(box.id))} disabled={action.busy}>{t("setup.deleteYes")}</button>
                 {:else}
-                  <button class="quiet-danger" onclick={() => ((deleting = `box-${box.id}`), (message = ""))}>{t("setup.delete")}</button>
+                  <button class="quiet-danger" onclick={() => ((deleting = `box-${box.id}`), (action.message = ""))}>{t("setup.delete")}</button>
                 {/if}
               </div>
             </div>

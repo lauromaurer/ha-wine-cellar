@@ -43,7 +43,9 @@ class RackProposal(BaseModel):
 
 
 @dataclass
-class _Counts:
+class RackCount:
+    """What the AI counted, checked and tidied."""
+
     rows: int
     per_row: int
     confidence: Confidence
@@ -66,11 +68,16 @@ def _confidence(value: Any) -> Confidence:
     return "low"  # anything unclear: let the user look twice
 
 
-def tidy_counts(data: dict[str, Any]) -> _Counts | None:
+def rack_count_from_answer(data: dict[str, Any]) -> RackCount | None:
+    """The AI's text answer as numbers; None if a count is missing or out of range."""
     rows, per_row = _count(data.get("rows")), _count(data.get("per_row"))
     if rows is None or per_row is None:
         return None
-    return _Counts(rows, per_row, _confidence(data.get("confidence")))
+    return RackCount(rows, per_row, _confidence(data.get("confidence")))
+
+
+def _no_proposal(status: AiStatus, detail: str) -> RackProposal:
+    return RackProposal(status=status, rows=None, per_row=None, confidence=None, detail=detail)
 
 
 async def count_rack(ai: AiService, draft: str) -> RackProposal:
@@ -86,23 +93,15 @@ async def count_rack(ai: AiService, draft: str) -> RackProposal:
         images=[AiImage(f"{LABELS_SUBDIR}/{draft}", "image/jpeg")],
     )
     if result.status != "ok":
-        return RackProposal(
-            status=result.status, rows=None, per_row=None, confidence=None, detail=result.detail
-        )
-    counts = tidy_counts(result.data)
-    if counts is None:
-        return RackProposal(
-            status="failed",
-            rows=None,
-            per_row=None,
-            confidence=None,
-            detail=f"AI answer unusable: {result.data!r}"[:300],
-        )
+        return _no_proposal(result.status, result.detail)
+    count = rack_count_from_answer(result.data)
+    if count is None:
+        return _no_proposal("failed", f"AI answer unusable: {result.data!r}"[:300])
     return RackProposal(
         status="ok",
-        rows=counts.rows,
-        per_row=counts.per_row,
-        confidence=counts.confidence,
+        rows=count.rows,
+        per_row=count.per_row,
+        confidence=count.confidence,
         detail="",
     )
 

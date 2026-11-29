@@ -54,7 +54,7 @@ def test_admin_sets_up_two_racks_and_a_box_that_the_cellar_view_shows(tmp_path: 
         "red",
     )
     assert shown["bottles"] == []
-    assert len(cellar["unplaced"]) == 6  # captured Bottles start without a place
+    assert len(cellar["not_placed"]) == 6  # captured Bottles start without a place
 
 
 def test_only_admins_may_change_the_layout(tmp_path: Path) -> None:

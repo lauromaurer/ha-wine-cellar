@@ -2,7 +2,8 @@
   // The Keller tab: Racks side by side (one line of circles per Row), Boxes below.
   // Tap a filled circle: the Bottles of that Row. Tap an empty one: put a Bottle there.
   import { api, type BoxView, type Cellar, type CellarBottle, type Place, type RackView } from "../lib/api";
-  import { errorText, matches } from "../lib/cellar";
+  import { Action } from "../lib/action.svelte";
+  import { matches } from "../lib/cellar";
   import CellarBottleItem from "../lib/CellarBottleItem.svelte";
   import { t } from "../lib/i18n.svelte";
   import { refreshOpened } from "../lib/opened.svelte";
@@ -15,15 +16,14 @@
     | { kind: "row"; rackId: number; row: number }
     | { kind: "box"; boxId: number }
     | { kind: "pick"; place: Place; title: string; wineId: number | null }
-    | { kind: "unplaced" };
+    | { kind: "notPlaced" };
 
   let cellar = $state<Cellar | null>(null);
   let failed = $state(false);
   let open = $state<Open | null>(null);
   /** The Bottle being moved: the next tap on a Row or Box puts it there. */
   let moving = $state<CellarBottle | null>(null);
-  let busy = $state(false);
-  let message = $state("");
+  const action = new Action();
   let notice = $state("");
   let query = $state("");
 
@@ -49,28 +49,19 @@
   const pickable = $derived.by(() => {
     if (!cellar || open?.kind !== "pick") return [];
     const wineId = open.wineId;
-    return cellar.unplaced.filter((b) => (wineId === null || b.wine_id === wineId) && matches(b, query));
+    return cellar.not_placed.filter((b) => (wineId === null || b.wine_id === wineId) && matches(b, query));
   });
 
   function close(): void {
     open = null;
-    message = "";
+    action.message = "";
     query = "";
   }
 
-  async function act(work: () => Promise<void>): Promise<void> {
-    if (busy) return;
-    busy = true;
-    message = "";
-    notice = "";
-    try {
-      await work();
-    } catch (err) {
-      message = errorText(err);
-      await load();
-    } finally {
-      busy = false;
-    }
+  /** After a refusal the cellar is loaded again: someone else may have changed it. */
+  function act(work: () => Promise<void>): Promise<void> {
+    if (!action.busy) notice = "";
+    return action.run(work, load);
   }
 
   function placeBottle(bottle: CellarBottle, place: Place): Promise<void> {
@@ -109,7 +100,7 @@
   }
 
   function tapSlot(rack: RackView, row: number, filled: boolean): void {
-    message = "";
+    action.message = "";
     if (moving) {
       placeBottle(moving, { rack_id: rack.id, row });
     } else if (filled) {
@@ -121,7 +112,7 @@
   }
 
   function tapBox(box: BoxView): void {
-    message = "";
+    action.message = "";
     if (moving) placeBottle(moving, { box_id: box.id });
     else open = { kind: "box", boxId: box.id };
   }
@@ -136,8 +127,8 @@
 </script>
 
 {#snippet bottleActions(bottle: CellarBottle)}
-  <button class="primary" onclick={() => openBottle(bottle)} disabled={busy}>{t("cellar.open")}</button>
-  <button onclick={() => startMove(bottle)} disabled={busy}>{t("cellar.move")}</button>
+  <button class="primary" onclick={() => openBottle(bottle)} disabled={action.busy}>{t("cellar.open")}</button>
+  <button onclick={() => startMove(bottle)} disabled={action.busy}>{t("cellar.move")}</button>
   <a class="button" href="#/wine/{bottle.wine_id}">{t("cellar.details")}</a>
 {/snippet}
 
@@ -145,10 +136,10 @@
   <p class="error" role="alert">{t("load.error")} <button class="link" onclick={load}>{t("load.retry")}</button></p>
 {:else if cellar}
   <div class="toolbar">
-    {#if cellar.unplaced.length}
-      <button onclick={() => (open = { kind: "unplaced" })}>
-        <span class="count">{cellar.unplaced.length}</span>
-        {t("cellar.unplaced", { count: cellar.unplaced.length })}
+    {#if cellar.not_placed.length}
+      <button onclick={() => (open = { kind: "notPlaced" })}>
+        <span class="count">{cellar.not_placed.length}</span>
+        {t("cellar.notPlaced")}
       </button>
     {/if}
     {#if isAdmin}<a class="button" href="#/cellar/setup">⚙ {t("cellar.setup")}</a>{/if}
@@ -160,7 +151,7 @@
       <button onclick={() => (moving = null)}>{t("form.cancel")}</button>
     </div>
   {/if}
-  {#if message && !open}<p class="error" role="alert">{message}</p>{/if}
+  {#if action.message && !open}<p class="error" role="alert">{action.message}</p>{/if}
   {#if notice}<p class="notice" role="status">{notice} <a href="#/opened">{t("nav.opened")} ›</a></p>{/if}
 
   {#if !cellar.racks.length && !cellar.boxes.length}
@@ -181,7 +172,7 @@
                 {@const bottle = bottles[slot]}
                 <button
                   class="slot"
-                  disabled={full || busy}
+                  disabled={full || action.busy}
                   onclick={() => tapSlot(rack, row, !!bottle)}
                   aria-label={bottle
                     ? `${t("cellar.rowTitle", { rack: rack.name, row })}: ${bottle.producer}`
@@ -200,7 +191,7 @@
   {#if cellar.boxes.length}
     <div class="boxes">
       {#each cellar.boxes as box (box.id)}
-        <button class="box" onclick={() => tapBox(box)} disabled={boxRefuses(box) || busy}>
+        <button class="box" onclick={() => tapBox(box)} disabled={boxRefuses(box) || action.busy}>
           <TypeDot type={box.type} size={22} />
           <span class="box-text">
             <strong>{t("cellar.box", { name: box.name })}</strong>
@@ -215,7 +206,7 @@
 
 {#if open?.kind === "row" && openRack}
   <Sheet title={t("cellar.rowTitle", { rack: openRack.name, row: open.row })} onclose={close}>
-    {#if message}<p class="error" role="alert">{message}</p>{/if}
+    {#if action.message}<p class="error" role="alert">{action.message}</p>{/if}
     {#each rowBottles as bottle (bottle.id)}
       <CellarBottleItem {bottle}>
         {#snippet actions()}{@render bottleActions(bottle)}{/snippet}
@@ -231,7 +222,7 @@
   </Sheet>
 {:else if open?.kind === "box" && openBox}
   <Sheet title={t("cellar.box", { name: openBox.name })} onclose={close}>
-    {#if message}<p class="error" role="alert">{message}</p>{/if}
+    {#if action.message}<p class="error" role="alert">{action.message}</p>{/if}
     {#each openBox.bottles as bottle (bottle.id)}
       <CellarBottleItem {bottle}>
         {#snippet actions()}{@render bottleActions(bottle)}{/snippet}
@@ -249,24 +240,24 @@
 {:else if open?.kind === "pick"}
   {@const place = open.place}
   <Sheet title={`${open.title}: ${t("cellar.putHere")}`} onclose={close}>
-    {#if message}<p class="error" role="alert">{message}</p>{/if}
+    {#if action.message}<p class="error" role="alert">{action.message}</p>{/if}
     <input type="search" bind:value={query} placeholder={t("cellar.search")} aria-label={t("cellar.search")} />
     {#each pickable as bottle (bottle.id)}
       <CellarBottleItem {bottle}>
         {#snippet actions()}
-          <button class="primary" onclick={() => placeBottle(bottle, place)} disabled={busy}>
+          <button class="primary" onclick={() => placeBottle(bottle, place)} disabled={action.busy}>
             {t("cellar.place")}
           </button>
         {/snippet}
       </CellarBottleItem>
     {:else}
-      <p class="muted">{cellar?.unplaced.length ? t("cellar.noMatch") : t("cellar.noUnplaced")}</p>
+      <p class="muted">{cellar?.not_placed.length ? t("cellar.noMatch") : t("cellar.allPlaced")}</p>
     {/each}
   </Sheet>
-{:else if open?.kind === "unplaced" && cellar}
-  <Sheet title={t("cellar.unplacedTitle")} onclose={close}>
+{:else if open?.kind === "notPlaced" && cellar}
+  <Sheet title={t("cellar.notPlacedTitle")} onclose={close}>
     <input type="search" bind:value={query} placeholder={t("cellar.search")} aria-label={t("cellar.search")} />
-    {#each cellar.unplaced.filter((b) => matches(b, query)) as bottle (bottle.id)}
+    {#each cellar.not_placed.filter((b) => matches(b, query)) as bottle (bottle.id)}
       <CellarBottleItem {bottle}>
         {#snippet actions()}
           <button class="primary" onclick={() => startMove(bottle)}>{t("cellar.place")}</button>

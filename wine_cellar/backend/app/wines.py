@@ -101,13 +101,22 @@ def _wine_values(fields: WineFields) -> tuple[Any, ...]:
     )
 
 
+def label_url(wine_id: int, file: str | None, side: LabelSide = "front") -> str | None:
+    """Relative URL of a label photo, None without one.
+
+    The file name changes with every new photo, so ?v= makes browsers reload it.
+    """
+    if not file:
+        return None
+    side_param = "side=back&" if side == "back" else ""
+    return f"api/wines/{wine_id}/label?{side_param}v={file}"
+
+
 def _to_wine(row: sqlite3.Row) -> Wine:
     data = dict(row)
     data["grapes"] = json.loads(data["grapes"])
-    # The file name changes with every new photo, so ?v= makes browsers reload it.
-    front, back = data.pop("label_image"), data.pop("back_label_image")
-    data["label_url"] = f"api/wines/{data['id']}/label?v={front}" if front else None
-    data["back_label_url"] = f"api/wines/{data['id']}/label?side=back&v={back}" if back else None
+    data["label_url"] = label_url(data["id"], data.pop("label_image"))
+    data["back_label_url"] = label_url(data["id"], data.pop("back_label_image"), "back")
     data["profile"] = json.loads(data["profile"]) if data["profile"] else None
     return Wine.model_validate(data)
 
@@ -139,10 +148,13 @@ def get_wine(conn: sqlite3.Connection, wine_id: int) -> WineDetail | None:
     bottles = [
         Bottle.model_validate(dict(b))
         for b in conn.execute(
-            """SELECT b.id, b.size_ml, b.added_at, b.added_by, b.rack_id, r.name AS rack_name,
-                      b.rack_row, b.box_id, x.name AS box_name
-               FROM bottle b LEFT JOIN rack r ON r.id = b.rack_id LEFT JOIN box x ON x.id = b.box_id
-               WHERE b.wine_id = ? AND b.state = 'cellar' ORDER BY b.id""",
+            """SELECT bottle.id, bottle.size_ml, bottle.added_at, bottle.added_by,
+                      bottle.rack_id, rack.name AS rack_name, bottle.rack_row,
+                      bottle.box_id, box.name AS box_name
+               FROM bottle
+               LEFT JOIN rack ON rack.id = bottle.rack_id
+               LEFT JOIN box ON box.id = bottle.box_id
+               WHERE bottle.wine_id = ? AND bottle.state = 'cellar' ORDER BY bottle.id""",
             (wine_id,),
         )
     ]
