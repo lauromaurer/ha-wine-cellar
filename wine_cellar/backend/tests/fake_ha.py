@@ -18,10 +18,12 @@ class FakeHomeAssistant:
         entities: tuple[str, ...] = ("ai_task.claude_ai_task",),
         reachable: bool = True,
         ai_answer: Any = None,
+        task_answers: dict[str, Any] | None = None,
     ) -> None:
         self.entities = entities
         self.reachable = reachable
         self.ai_answer = ai_answer  # None: answer every requested field
+        self.task_answers = task_answers or {}  # answers per task_name, override ai_answer
         self.requests: list[httpx.Request] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -36,20 +38,24 @@ class FakeHomeAssistant:
             states.append({"entity_id": "light.kitchen", "state": "on"})
             return httpx.Response(200, json=states)
         if path == "/services/ai_task/generate_data" and "return_response" in request.url.params:
-            fields = json.loads(request.content).get("structure", {})
-            data = self.ai_answer if self.ai_answer is not None else {n: "red" for n in fields}
+            body = json.loads(request.content)
+            fields = body.get("structure", {})
+            data = self.task_answers.get(body["task_name"], self.ai_answer)
+            if data is None:
+                data = {n: "red" for n in fields}
             return httpx.Response(
                 200,
                 json={"changed_states": [], "service_response": {"data": data, "conversation_id": "c1"}},
             )
         return httpx.Response(404, json={"message": "Not found"})
 
-    def ai_calls(self) -> list[dict[str, Any]]:
-        return [
+    def ai_calls(self, task_name: str | None = None) -> list[dict[str, Any]]:
+        calls = [
             json.loads(r.content)
             for r in self.requests
             if r.url.path.endswith("/services/ai_task/generate_data")
         ]
+        return [c for c in calls if task_name is None or c["task_name"] == task_name]
 
 
 def in_ha(tmp_path: Path, **overrides: Any) -> Settings:

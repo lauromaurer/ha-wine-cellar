@@ -52,7 +52,9 @@ def test_capture_creates_the_wine_with_its_bottles_and_who_added_them(tmp_path: 
     assert wine["bottle_count"] == 3
     assert wine["grapes"] == ["Sangiovese", "Merlot"]
     assert [(b["size_ml"], b["added_by"]) for b in wine["bottles"]] == [(750, "Lauro")] * 3
-    assert client.get(f"/api/wines/{wine['id']}").json() == wine
+    # Same wine on reload; only the background profile status moved on.
+    reloaded = client.get(f"/api/wines/{wine['id']}").json()
+    assert reloaded | {"profile_status": None} == wine | {"profile_status": None}
 
 
 def test_list_can_be_searched_and_filtered_by_type(tmp_path: Path) -> None:

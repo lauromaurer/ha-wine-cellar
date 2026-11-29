@@ -23,6 +23,19 @@ export interface WineFields {
   notes: string;
 }
 
+export type ProfileStatus = "pending" | "ok" | "failed" | "limit" | "unavailable";
+
+/** What a Wine tastes like and goes with (see GLOSSARY.md), in German and English. */
+export interface Profile {
+  body: number | null;
+  acidity: number | null;
+  tannin: number | null;
+  sweetness: number | null;
+  aromas: { de: string[]; en: string[] };
+  food: { de: string[]; en: string[] };
+  summary: { de: string; en: string };
+}
+
 export interface Wine extends WineFields {
   id: number;
   bottle_count: number;
@@ -30,6 +43,10 @@ export interface Wine extends WineFields {
   /** Relative URL of the label photo, null = no photo yet. */
   label_url: string | null;
   back_label_url: string | null;
+  profile: Profile | null;
+  profile_status: ProfileStatus | null;
+  drink_from: number | null;
+  drink_until: number | null;
 }
 
 export interface Bottle {
@@ -98,9 +115,10 @@ export const api = {
   createWine: (
     wine: WineFields,
     bottles: BottlesIn,
-    drafts: { front: string | null; back: string | null } = { front: null, back: null },
+    drafts: { front: string | null; back: string | null },
+    lang: string,
   ) =>
-    request<WineDetail>("api/wines", {
+    request<WineDetail>(`api/wines?lang=${lang}`, {
       method: "POST",
       body: JSON.stringify({
         ...wine,
@@ -111,6 +129,8 @@ export const api = {
     }),
   updateWine: (id: number, wine: WineFields) =>
     request<WineDetail>(`api/wines/${id}`, { method: "PUT", body: JSON.stringify(wine) }),
+  requestProfile: (id: number, lang: string) =>
+    request<WineDetail>(`api/wines/${id}/profile?lang=${lang}`, { method: "POST" }),
   deleteWine: (id: number) => request<void>(`api/wines/${id}`, { method: "DELETE" }),
   /** `withDraft`: the front label's draft, read together with this (back) photo. */
   readLabel: (jpeg: Blob, lang: string, withDraft: string | null = null) =>

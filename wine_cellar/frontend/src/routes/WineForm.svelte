@@ -131,7 +131,7 @@
         await api.updateWine(wineId, toFields());
         go(`/wine/${wineId}`);
       } else {
-        saved = await api.createWine(toFields(), { count, size_ml: sizeMl }, { front: draft, back: backDraft });
+        saved = await api.createWine(toFields(), { count, size_ml: sizeMl }, { front: draft, back: backDraft }, i18n.lang);
       }
     } catch {
       failed = true;

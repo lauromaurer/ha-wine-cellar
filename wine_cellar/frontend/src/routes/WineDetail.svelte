@@ -3,6 +3,7 @@
   import { i18n, t } from "../lib/i18n.svelte";
   import { go } from "../lib/router.svelte";
   import LabelPhoto from "../lib/LabelPhoto.svelte";
+  import ProfileCard from "../lib/ProfileCard.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
   import { bottleSummary } from "../lib/wine";
 
@@ -107,6 +108,8 @@
       </dd>
       {#if wine.notes}<dt>{t("field.notes")}</dt><dd class="notes">{wine.notes}</dd>{/if}
     </dl>
+
+    <ProfileCard {wine} onchange={(updated) => (wine = updated)} />
 
     <div class="actions">
       <a class="button primary" href="#/wine/{wine.id}/edit">{t("detail.edit")}</a>

@@ -4,15 +4,19 @@ import json
 import sqlite3
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints
 
+from app.ai import AiService
 from app.db import Database
 from app.labels import InvalidLabel, LabelStore
+from app.profile import Profile, ProfileOutcome, write_profile
 
 WineType = Literal["red", "white", "rose", "sparkling", "sweet"]
 LabelSide = Literal["front", "back"]
+Lang = Literal["de", "en"]
+ProfileStatus = Literal["pending", "ok", "failed", "limit", "unavailable"]
 _LABEL_COLUMN: dict[LabelSide, str] = {"front": "label_image", "back": "back_label_image"}
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 
@@ -47,6 +51,10 @@ class Wine(WineFields):
     created_at: str
     label_url: str | None  # relative URL of the label photo, None = no photo yet
     back_label_url: str | None
+    profile: Profile | None
+    profile_status: ProfileStatus | None  # None = never requested
+    drink_from: int | None
+    drink_until: int | None
 
 
 class Bottle(BaseModel):
@@ -89,6 +97,7 @@ def _to_wine(row: sqlite3.Row) -> Wine:
     front, back = data.pop("label_image"), data.pop("back_label_image")
     data["label_url"] = f"api/wines/{data['id']}/label?v={front}" if front else None
     data["back_label_url"] = f"api/wines/{data['id']}/label?side=back&v={back}" if back else None
+    data["profile"] = json.loads(data["profile"]) if data["profile"] else None
     return Wine.model_validate(data)
 
 
@@ -165,6 +174,27 @@ def fill_empty_fields(conn: sqlite3.Connection, wine_id: int, suggested: dict[st
     return sorted(updates)
 
 
+def set_profile_status(conn: sqlite3.Connection, wine_id: int, status: ProfileStatus) -> None:
+    conn.execute("UPDATE wine SET profile_status = ? WHERE id = ?", (status, wine_id))
+
+
+def save_profile(conn: sqlite3.Connection, wine_id: int, outcome: ProfileOutcome) -> None:
+    """Store a profile outcome; a failed attempt keeps any earlier profile."""
+    if outcome.profile is None:
+        set_profile_status(conn, wine_id, outcome.status)
+        return
+    conn.execute(
+        """UPDATE wine SET profile = ?, profile_status = 'ok', drink_from = ?, drink_until = ?
+           WHERE id = ?""",
+        (outcome.profile.model_dump_json(), outcome.drink_from, outcome.drink_until, wine_id),
+    )
+
+
+def reset_pending_profiles(conn: sqlite3.Connection) -> None:
+    """After a restart no background job is running any more."""
+    conn.execute("UPDATE wine SET profile_status = 'failed' WHERE profile_status = 'pending'")
+
+
 def delete_wine(conn: sqlite3.Connection, wine_id: int) -> bool:
     return conn.execute("DELETE FROM wine WHERE id = ?", (wine_id,)).rowcount > 0
 
@@ -190,8 +220,25 @@ def set_label_file(
 UserHeader = Annotated[str, Header(alias="X-Remote-User-Display-Name")]
 
 
-def build_router(db: Database, labels: LabelStore) -> APIRouter:
+def build_router(db: Database, labels: LabelStore, ai: AiService) -> APIRouter:
     router = APIRouter(prefix="/api/wines")
+
+    async def profile_job(wine_id: int, lang: Lang) -> None:
+        """Runs after the response: write the profile, fill empty wine fields."""
+        with db.connect() as conn:
+            wine = get_wine(conn, wine_id)
+        if wine is None:
+            return  # deleted in the meantime
+        outcome = await write_profile(ai, wine.model_dump(), lang)
+        with db.connect() as conn:
+            if get_wine(conn, wine_id) is None:
+                return
+            save_profile(conn, wine_id, outcome)
+            fill_empty_fields(conn, wine_id, outcome.wine_fields)
+
+    def request_profile(conn: sqlite3.Connection, tasks: BackgroundTasks, wine_id: int, lang: Lang) -> None:
+        set_profile_status(conn, wine_id, "pending")
+        tasks.add_task(profile_job, wine_id, lang)
 
     @router.get("")
     def list_route(q: str = "", type: WineType | None = None) -> list[Wine]:
@@ -199,9 +246,12 @@ def build_router(db: Database, labels: LabelStore) -> APIRouter:
             return list_wines(conn, q, type)
 
     @router.post("", status_code=201)
-    def create_route(wine: WineCreate, user: UserHeader = "") -> WineDetail:
+    def create_route(
+        wine: WineCreate, tasks: BackgroundTasks, user: UserHeader = "", lang: Lang = "de"
+    ) -> WineDetail:
         with db.connect() as conn:
             wine_id = create_wine(conn, wine, user)
+            request_profile(conn, tasks, wine_id, lang)
             drafts: dict[LabelSide, str | None] = {
                 "front": wine.draft_label,
                 "back": wine.draft_back_label,
@@ -209,6 +259,17 @@ def build_router(db: Database, labels: LabelStore) -> APIRouter:
             for side, draft in drafts.items():
                 if draft and (label := labels.adopt(draft, wine_id)):
                     set_label_file(conn, wine_id, side, label)
+            detail = get_wine(conn, wine_id)
+        assert detail is not None
+        return detail
+
+    @router.post("/{wine_id}/profile", status_code=202)
+    def profile_route(wine_id: int, tasks: BackgroundTasks, lang: Lang = "de") -> WineDetail:
+        """(Re)write the profile in the background, e.g. after a failure or a correction."""
+        with db.connect() as conn:
+            if get_wine(conn, wine_id) is None:
+                raise HTTPException(404, "wine not found")
+            request_profile(conn, tasks, wine_id, lang)
             detail = get_wine(conn, wine_id)
         assert detail is not None
         return detail

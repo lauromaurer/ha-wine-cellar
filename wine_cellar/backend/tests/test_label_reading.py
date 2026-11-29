@@ -10,6 +10,16 @@ from tests.test_labels_api import JPEG, OTHER_JPEG
 from tests.test_wines_api import CHIANTI
 
 # What a model typically returns: right content, untidy shapes.
+LABEL_TASK = "wine cellar label reading"
+
+
+def label_reader(**kwargs: Any) -> FakeHomeAssistant:
+    """Reads labels as AI_READING; profiles get an empty answer so they fill nothing."""
+    return FakeHomeAssistant(
+        task_answers={LABEL_TASK: AI_READING, "wine cellar profile": {}}, **kwargs
+    )
+
+
 AI_READING = {
     "producer": "Weingut Bründlmayer",
     "name": "Brut Rosé",
@@ -31,7 +41,7 @@ def read_draft(client: TestClient, data: bytes = JPEG) -> dict[str, Any]:
 
 
 def test_capture_photo_is_read_into_tidy_wine_fields(tmp_path: Path) -> None:
-    ha = FakeHomeAssistant(ai_answer=AI_READING)
+    ha = label_reader()
 
     result = read_draft(ha_client(in_ha(tmp_path), ha))
 
@@ -53,7 +63,7 @@ def test_capture_photo_is_read_into_tidy_wine_fields(tmp_path: Path) -> None:
 
 
 def test_saving_the_capture_makes_the_draft_photo_the_wine_label(tmp_path: Path) -> None:
-    client = ha_client(in_ha(tmp_path), FakeHomeAssistant(ai_answer=AI_READING))
+    client = ha_client(in_ha(tmp_path), label_reader())
     draft = read_draft(client)["draft"]
 
     wine = client.post("/api/wines", json=CHIANTI | {"draft_label": draft}).json()
@@ -72,8 +82,8 @@ def test_unknown_draft_is_ignored_and_the_wine_still_saved(tmp_path: Path) -> No
 
 
 def test_daily_limit_stops_ai_calls_but_not_capture(tmp_path: Path) -> None:
-    ha = FakeHomeAssistant(ai_answer=AI_READING)
-    client = ha_client(in_ha(tmp_path, ai_daily_limit=1), ha)
+    ha = label_reader()
+    client = ha_client(in_ha(tmp_path, ai_daily_limit=1), ha)  # no wine saved: no profile call
 
     first, second = read_draft(client), read_draft(client)
 
@@ -106,7 +116,7 @@ def test_nonsense_from_the_ai_is_dropped(tmp_path: Path) -> None:
 
 
 def test_reading_a_saved_label_fills_only_empty_fields(tmp_path: Path) -> None:
-    client = ha_client(in_ha(tmp_path), FakeHomeAssistant(ai_answer=AI_READING))
+    client = ha_client(in_ha(tmp_path), label_reader())
     typed_by_hand = {"producer": "Bründlmayer", "type": "rose", "bottles": {"count": 1}}
     wine_id = client.post("/api/wines", json=typed_by_hand).json()["id"]
     client.put(f"/api/wines/{wine_id}/label", content=JPEG, headers={"Content-Type": "image/jpeg"})
@@ -122,7 +132,7 @@ def test_reading_a_saved_label_fills_only_empty_fields(tmp_path: Path) -> None:
 
 
 def test_reading_needs_a_label_photo(tmp_path: Path) -> None:
-    client = ha_client(in_ha(tmp_path), FakeHomeAssistant(ai_answer=AI_READING))
+    client = ha_client(in_ha(tmp_path), label_reader())
     wine_id = client.post("/api/wines", json=CHIANTI).json()["id"]
 
     assert client.post(f"/api/wines/{wine_id}/label/read").status_code == 409
@@ -134,7 +144,7 @@ def attachment_files(call: dict[str, Any]) -> list[str]:
 
 
 def test_back_label_is_read_together_with_the_front(tmp_path: Path) -> None:
-    ha = FakeHomeAssistant(ai_answer=AI_READING)
+    ha = label_reader()
     client = ha_client(in_ha(tmp_path), ha)
     front = read_draft(client)["draft"]
 
@@ -145,7 +155,7 @@ def test_back_label_is_read_together_with_the_front(tmp_path: Path) -> None:
     ).json()
 
     assert back["status"] == "ok"
-    assert attachment_files(ha.ai_calls()[-1]) == [front, back["draft"]]
+    assert attachment_files(ha.ai_calls(LABEL_TASK)[-1]) == [front, back["draft"]]
     wine = client.post(
         "/api/wines", json=CHIANTI | {"draft_label": front, "draft_back_label": back["draft"]}
     ).json()
@@ -154,7 +164,7 @@ def test_back_label_is_read_together_with_the_front(tmp_path: Path) -> None:
 
 
 def test_reading_a_saved_wine_sends_front_and_back(tmp_path: Path) -> None:
-    ha = FakeHomeAssistant(ai_answer=AI_READING)
+    ha = label_reader()
     client = ha_client(in_ha(tmp_path), ha)
     wine_id = client.post("/api/wines", json=CHIANTI).json()["id"]
     for side, data in (("front", JPEG), ("back", OTHER_JPEG)):
@@ -166,5 +176,5 @@ def test_reading_a_saved_wine_sends_front_and_back(tmp_path: Path) -> None:
 
     client.post(f"/api/wines/{wine_id}/label/read")
 
-    (call,) = ha.ai_calls()
+    (call,) = ha.ai_calls(LABEL_TASK)
     assert len(attachment_files(call)) == 2

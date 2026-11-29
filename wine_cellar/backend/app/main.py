@@ -14,6 +14,7 @@ from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
 from app.labels import LabelStore
 from app.system_check import Check, run_system_check
 from app.wines import build_router as wines_router
+from app.wines import reset_pending_profiles
 
 
 @dataclass(frozen=True)
@@ -42,7 +43,9 @@ def create_app(
         return HomeAssistantClient(settings.supervisor_token, settings.ha_url, ha_transport)
 
     ai = AiService(db, ha_factory, settings.ai_task_entity, settings.ai_daily_limit)
-    app.include_router(wines_router(db, labels))
+    with db.connect() as conn:
+        reset_pending_profiles(conn)
+    app.include_router(wines_router(db, labels, ai))
     app.include_router(capture_router(ai, labels, db))
 
     @app.get("/api/health")
