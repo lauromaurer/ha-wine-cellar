@@ -37,7 +37,7 @@ function parse(hash: string): Route {
 export type Tab = "cellar" | "wines" | "opened";
 
 function tabOf(route: Route): Tab | null {
-  if (route.name === "cellar") return "cellar";
+  if (route.name === "cellar" || route.name === "cellarSetup") return "cellar";
   if (route.name === "list") return "wines";
   if (route.name === "opened") return "opened";
   return null;

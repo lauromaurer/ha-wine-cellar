@@ -187,7 +187,7 @@
                     ? `${t("cellar.rowTitle", { rack: rack.name, row })}: ${bottle.producer}`
                     : `${t("cellar.rowTitle", { rack: rack.name, row })}: ${t("cellar.putHere")}`}
                 >
-                  <span class="circle {bottle?.type ?? 'empty'}"></span>
+                  <span class="circle {bottle?.type ?? 'vacant'}"></span>
                 </button>
               {/each}
             </div>
@@ -308,15 +308,15 @@
   .number { color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; text-align: right; padding-right: 6px; }
   .slots { display: grid; grid-template-columns: repeat(var(--per-row), minmax(0, 1fr)); }
   .slot {
-    min-height: 0; height: 34px; padding: 0; border: 0; border-radius: 0; background: none;
-    display: grid; place-items: center;
+    min-height: 0; height: 30px; padding: 0; border: 0; border-radius: 0; background: none;
+    display: flex; align-items: center; justify-content: center;
   }
   .slot:disabled { opacity: 1; }
   .circle {
-    width: min(26px, 86%); aspect-ratio: 1; border-radius: 50%;
+    display: block; flex: none; width: min(24px, 86%); aspect-ratio: 1; border-radius: 50%;
     border: 1px solid rgb(0 0 0 / 0.15); background: var(--type-color);
   }
-  .circle.empty { background: none; border: 1.5px dashed var(--border); }
+  .circle.vacant { background: none; border: 1.5px dashed var(--border); }
   /* Same colours as TypeDot (see app.css: wine types). */
   .circle.red { --type-color: var(--wine-red); }
   .circle.white { --type-color: var(--wine-white); }
