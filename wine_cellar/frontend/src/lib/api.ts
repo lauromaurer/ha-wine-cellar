@@ -47,6 +47,23 @@ export interface BottlesIn {
   size_ml: number;
 }
 
+export type AiStatus = "ok" | "limit" | "failed" | "unavailable";
+
+/** The AI's reading of a capture photo, stored as a draft until the wine is saved. */
+export interface LabelReading {
+  status: AiStatus;
+  draft: string;
+  fields: Partial<WineFields>;
+  detail: string;
+}
+
+export interface FillResult {
+  status: AiStatus;
+  filled: string[];
+  wine: WineDetail;
+  detail: string;
+}
+
 export class ApiError extends Error {
   constructor(public status: number) {
     super(`HTTP ${status}`);
@@ -75,14 +92,22 @@ export const api = {
     return request<Wine[]>(`api/wines?${params}`);
   },
   getWine: (id: number) => request<WineDetail>(`api/wines/${id}`),
-  createWine: (wine: WineFields, bottles: BottlesIn) =>
+  createWine: (wine: WineFields, bottles: BottlesIn, draftLabel: string | null = null) =>
     request<WineDetail>("api/wines", {
       method: "POST",
-      body: JSON.stringify({ ...wine, bottles }),
+      body: JSON.stringify({ ...wine, bottles, draft_label: draftLabel }),
     }),
   updateWine: (id: number, wine: WineFields) =>
     request<WineDetail>(`api/wines/${id}`, { method: "PUT", body: JSON.stringify(wine) }),
   deleteWine: (id: number) => request<void>(`api/wines/${id}`, { method: "DELETE" }),
+  readLabel: (jpeg: Blob, lang: string) =>
+    request<LabelReading>(`api/labels/read?lang=${lang}`, {
+      method: "POST",
+      body: jpeg,
+      headers: { "Content-Type": "image/jpeg" },
+    }),
+  fillFromLabel: (id: number, lang: string) =>
+    request<FillResult>(`api/wines/${id}/label/read?lang=${lang}`, { method: "POST" }),
   uploadLabel: (id: number, jpeg: Blob) =>
     request<WineDetail>(`api/wines/${id}/label`, {
       method: "PUT",

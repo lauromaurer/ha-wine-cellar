@@ -23,5 +23,7 @@ map:
     read_only: false
 options:
   ai_task_entity: ""
+  ai_daily_limit: 30
 schema:
   ai_task_entity: "str?"
+  ai_daily_limit: "int(0,500)"

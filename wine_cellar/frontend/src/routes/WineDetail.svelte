@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { api, ApiError, type WineDetail } from "../lib/api";
+  import { api, ApiError, type FillResult, type WineDetail } from "../lib/api";
   import { i18n, t } from "../lib/i18n.svelte";
   import { go } from "../lib/router.svelte";
   import LabelPhoto from "../lib/LabelPhoto.svelte";
@@ -11,6 +11,34 @@
   let wine = $state<WineDetail | null>(null);
   let status = $state<"loading" | "ready" | "missing" | "failed">("loading");
   let confirming = $state(false);
+  let reading = $state(false);
+  let fillResult = $state<FillResult | null>(null);
+
+  /** Offer label reading only if there is a photo and something left to fill. */
+  const canFill = $derived(
+    !!wine?.label_url &&
+      (!wine.name || wine.vintage === null || !wine.country || !wine.region || !wine.grapes.length),
+  );
+
+  async function fillFromLabel(): Promise<void> {
+    if (!wine) return;
+    reading = true;
+    try {
+      fillResult = await api.fillFromLabel(wine.id, i18n.lang);
+      wine = fillResult.wine;
+    } catch {
+      fillResult = null;
+    } finally {
+      reading = false;
+    }
+  }
+
+  const fillMessage = $derived.by(() => {
+    if (!fillResult) return "";
+    if (fillResult.status !== "ok") return t(`capture.ai.${fillResult.status}`);
+    const n = fillResult.filled.length;
+    return n ? t("fill.done", { count: n }) : t("fill.nothing");
+  });
 
   $effect(() => {
     api.getWine(id).then(
@@ -47,7 +75,13 @@
   <p class="error" role="alert">{t("load.error")}</p>
 {:else if wine}
   <article class="card">
-    <LabelPhoto {wine} onchange={(updated) => (wine = updated)} />
+    <LabelPhoto {wine} onchange={(updated) => ((wine = updated), (fillResult = null))} />
+    {#if canFill}
+      <button class="fill" onclick={fillFromLabel} disabled={reading}>
+        ✨ {reading ? t("capture.reading") : t("fill.button")}
+      </button>
+    {/if}
+    {#if fillMessage}<p class="fill-message" role="status">{fillMessage}</p>{/if}
     <header>
       <TypeDot type={wine.type} size={28} />
       <div>
@@ -87,6 +121,8 @@
 {/if}
 
 <style>
+  .fill { width: 100%; margin-bottom: 12px; }
+  .fill-message { margin: -4px 0 12px; color: var(--muted); text-align: center; }
   header { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
   h2 { margin: 0; font-size: 1.5rem; }
   .sub { margin: 0; color: var(--muted); font-size: 1.1rem; }

@@ -1,0 +1,68 @@
+"""A fake Home Assistant at the HTTP boundary, shared by the test files."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx
+from fastapi.testclient import TestClient
+
+from app.main import Settings, create_app
+
+
+class FakeHomeAssistant:
+    """Answers like HA's REST API behind the Supervisor proxy (/core/api)."""
+
+    def __init__(
+        self,
+        entities: tuple[str, ...] = ("ai_task.claude_ai_task",),
+        reachable: bool = True,
+        ai_answer: Any = None,
+    ) -> None:
+        self.entities = entities
+        self.reachable = reachable
+        self.ai_answer = ai_answer  # None: answer every requested field
+        self.requests: list[httpx.Request] = []
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if not self.reachable:
+            raise httpx.ConnectError("connection refused", request=request)
+        path = request.url.path.removeprefix("/core/api")
+        if path == "/config":
+            return httpx.Response(200, json={"version": "2026.11.2"})
+        if path == "/states":
+            states = [{"entity_id": e, "state": "unknown"} for e in self.entities]
+            states.append({"entity_id": "light.kitchen", "state": "on"})
+            return httpx.Response(200, json=states)
+        if path == "/services/ai_task/generate_data" and "return_response" in request.url.params:
+            fields = json.loads(request.content).get("structure", {})
+            data = self.ai_answer if self.ai_answer is not None else {n: "red" for n in fields}
+            return httpx.Response(
+                200,
+                json={"changed_states": [], "service_response": {"data": data, "conversation_id": "c1"}},
+            )
+        return httpx.Response(404, json={"message": "Not found"})
+
+    def ai_calls(self) -> list[dict[str, Any]]:
+        return [
+            json.loads(r.content)
+            for r in self.requests
+            if r.url.path.endswith("/services/ai_task/generate_data")
+        ]
+
+
+def in_ha(tmp_path: Path, **overrides: Any) -> Settings:
+    values: dict[str, Any] = {
+        "version": "0",
+        "static_dir": tmp_path / "static",
+        "supervisor_token": "secret-token",
+        "media_dir": tmp_path / "media",
+        "db_path": tmp_path / "cellar.db",
+    }
+    return Settings(**(values | overrides))
+
+
+def ha_client(settings: Settings, ha: "FakeHomeAssistant | None" = None) -> TestClient:
+    transport = httpx.MockTransport(ha.handle) if ha else None
+    return TestClient(create_app(settings, ha_transport=transport))

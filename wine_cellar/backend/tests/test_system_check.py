@@ -1,71 +1,14 @@
 """Seam: POST /api/system-check, with Home Assistant faked at the HTTP boundary."""
 
-import json
 from pathlib import Path
 from typing import Any
 
-import httpx
-from fastapi.testclient import TestClient
-
-from app.main import Settings, create_app
-
-
-class FakeHomeAssistant:
-    """Answers like HA's REST API behind the Supervisor proxy (/core/api)."""
-
-    def __init__(
-        self,
-        entities: tuple[str, ...] = ("ai_task.claude_ai_task",),
-        reachable: bool = True,
-        ai_answer: Any = None,
-    ) -> None:
-        self.entities = entities
-        self.reachable = reachable
-        self.ai_answer = ai_answer  # None: answer every requested field
-        self.requests: list[httpx.Request] = []
-
-    def handle(self, request: httpx.Request) -> httpx.Response:
-        self.requests.append(request)
-        if not self.reachable:
-            raise httpx.ConnectError("connection refused", request=request)
-        path = request.url.path.removeprefix("/core/api")
-        if path == "/config":
-            return httpx.Response(200, json={"version": "2026.11.2"})
-        if path == "/states":
-            states = [{"entity_id": e, "state": "unknown"} for e in self.entities]
-            states.append({"entity_id": "light.kitchen", "state": "on"})
-            return httpx.Response(200, json=states)
-        if path == "/services/ai_task/generate_data" and "return_response" in request.url.params:
-            fields = json.loads(request.content).get("structure", {})
-            data = self.ai_answer if self.ai_answer is not None else {n: "red" for n in fields}
-            return httpx.Response(
-                200,
-                json={"changed_states": [], "service_response": {"data": data, "conversation_id": "c1"}},
-            )
-        return httpx.Response(404, json={"message": "Not found"})
-
-    def ai_calls(self) -> list[dict[str, Any]]:
-        return [
-            json.loads(r.content)
-            for r in self.requests
-            if r.url.path.endswith("/services/ai_task/generate_data")
-        ]
-
-
-def in_ha(tmp_path: Path, **overrides: Any) -> Settings:
-    values: dict[str, Any] = {
-        "version": "0",
-        "static_dir": tmp_path / "static",
-        "supervisor_token": "secret-token",
-        "media_dir": tmp_path / "media",
-        "db_path": tmp_path / "cellar.db",
-    }
-    return Settings(**(values | overrides))
+from app.main import Settings
+from tests.fake_ha import FakeHomeAssistant, ha_client, in_ha
 
 
 def run_check(settings: Settings, ha: FakeHomeAssistant | None = None) -> dict[str, dict[str, str]]:
-    transport = httpx.MockTransport(ha.handle) if ha else None
-    response = TestClient(create_app(settings, ha_transport=transport)).post("/api/system-check")
+    response = ha_client(settings, ha).post("/api/system-check")
     assert response.status_code == 200
     checks: list[dict[str, Any]] = response.json()["checks"]
     return {c["id"]: c for c in checks}
@@ -184,3 +127,14 @@ def test_attachment_fails_when_the_ai_did_not_see_the_red_image(tmp_path: Path) 
     assert checks["structured_output"]["status"] == "ok"
     assert checks["attachment"]["status"] == "fail"
     assert "blue" in checks["attachment"]["detail"]
+
+
+def test_ai_checks_respect_the_daily_limit(tmp_path: Path) -> None:
+    ha = FakeHomeAssistant()
+
+    checks = run_check(in_ha(tmp_path, ai_daily_limit=0), ha)
+
+    assert checks["ai_entity"]["status"] == "ok"
+    assert checks["structured_output"]["status"] == "fail"
+    assert "limit" in checks["structured_output"]["detail"]
+    assert ha.ai_calls() == []

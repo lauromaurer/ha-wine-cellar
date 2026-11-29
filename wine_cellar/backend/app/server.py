@@ -21,6 +21,11 @@ def _options() -> dict[str, object]:
     return loaded if isinstance(loaded, dict) else {}
 
 
+def _int_option(options: dict[str, object], key: str, default: int) -> int:
+    value = options.get(key, default)
+    return value if isinstance(value, int) else default
+
+
 def settings_from_env() -> Settings:
     options = _options()
     default_static = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -29,6 +34,7 @@ def settings_from_env() -> Settings:
         static_dir=Path(os.environ.get("STATIC_DIR", default_static)),
         supervisor_token=os.environ.get("SUPERVISOR_TOKEN") or None,
         ai_task_entity=str(options.get("ai_task_entity") or ""),
+        ai_daily_limit=_int_option(options, "ai_daily_limit", 30),
         media_dir=Path(os.environ.get("MEDIA_DIR", "/media")),
         db_path=Path(os.environ.get("DB_PATH", "/data/wine_cellar.db")),
     )

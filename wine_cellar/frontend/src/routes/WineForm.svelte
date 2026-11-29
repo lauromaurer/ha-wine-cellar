@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { api, type WineDetail, type WineFields, type WineType } from "../lib/api";
-  import { t } from "../lib/i18n.svelte";
+  import { untrack } from "svelte";
+  import { api, type AiStatus, type WineDetail, type WineFields, type WineType } from "../lib/api";
+  import { i18n, t } from "../lib/i18n.svelte";
+  import { toLabelJpeg } from "../lib/image";
   import { go } from "../lib/router.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
   import { BOTTLE_SIZES, formatSize, WINE_TYPES } from "../lib/wine";
@@ -19,6 +21,46 @@
   let saving = $state(false);
   let failed = $state(false);
   let saved = $state<WineDetail | null>(null);
+
+  // Capture starts with the label photo; editing goes straight to the form.
+  // The component is re-created per wine ({#key} in App), so the initial wineId is enough.
+  let step = $state<"photo" | "reading" | "form">(untrack(() => wineId) === undefined ? "photo" : "form");
+  let camera: HTMLInputElement;
+  let photoUrl = $state<string | null>(null);
+  let draft = $state<string | null>(null);
+  let aiStatus = $state<AiStatus | "upload-failed" | null>(null);
+
+  function openCamera(): void {
+    camera.click();
+  }
+
+  async function readPhoto(): Promise<void> {
+    const file = camera.files?.[0];
+    camera.value = "";
+    if (!file) return;
+    step = "reading";
+    try {
+      const jpeg = await toLabelJpeg(file);
+      photoUrl = URL.createObjectURL(jpeg);
+      const reading = await api.readLabel(jpeg, i18n.lang);
+      draft = reading.draft;
+      aiStatus = reading.status;
+      const f = reading.fields;
+      form = {
+        ...form,
+        producer: f.producer ?? form.producer,
+        name: f.name ?? form.name,
+        vintage: f.vintage?.toString() ?? form.vintage,
+        type: f.type ?? form.type,
+        country: f.country ?? form.country,
+        region: f.region ?? form.region,
+        grapes: f.grapes?.join(", ") ?? form.grapes,
+      };
+    } catch {
+      aiStatus = "upload-failed";
+    }
+    step = "form";
+  }
 
   $effect(() => {
     if (wineId === undefined) return;
@@ -55,7 +97,7 @@
         await api.updateWine(wineId, toFields());
         go(`/wine/${wineId}`);
       } else {
-        saved = await api.createWine(toFields(), { count, size_ml: sizeMl });
+        saved = await api.createWine(toFields(), { count, size_ml: sizeMl }, draft);
       }
     } catch {
       failed = true;
@@ -64,24 +106,54 @@
     }
   }
 
+  /** Ready for the next wine; opens the camera right away (this runs in a tap, so iOS allows it). */
   function next(): void {
     form = { ...empty };
     count = 1;
     saved = null;
+    draft = null;
+    aiStatus = null;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = null;
+    step = "photo";
     window.scrollTo(0, 0);
+    openCamera();
   }
 </script>
 
-{#if saved}
+<!-- capture="environment" opens the rear camera directly on phones. -->
+<input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={readPhoto} />
+
+{#if step === "photo"}
+  <section class="card start">
+    <h2>{t("form.addTitle")}</h2>
+    <button class="primary shoot" onclick={openCamera}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+      {t("capture.photo")}
+    </button>
+    <p class="muted">{t("capture.photoHint")}</p>
+    <button onclick={() => (step = "form")}>{t("capture.withoutPhoto")}</button>
+  </section>
+{:else if step === "reading"}
+  <section class="card start" aria-live="polite">
+    {#if photoUrl}<img class="preview" src={photoUrl} alt="" />{/if}
+    <p class="big">{t("capture.reading")}</p>
+  </section>
+{:else if saved}
   <section class="card done">
     <p class="big">✓ {t("form.saved", { wine: [saved.producer, saved.name, saved.vintage].filter(Boolean).join(" ") })}</p>
-    <p class="muted">{t("form.savedBottles", { count: saved.bottle_count, size: formatSize(sizeMl) })}</p>
+    <p class="muted">{t(saved.bottle_count === 1 ? "form.savedBottle" : "form.savedBottles", { count: saved.bottle_count, size: formatSize(sizeMl) })}</p>
     <button class="primary" onclick={next}>{t("form.next")}</button>
     <a class="button" href="#/">{t("form.toList")}</a>
   </section>
 {:else}
   <form class="card" onsubmit={save}>
     <h2>{wineId === undefined ? t("form.addTitle") : t("form.editTitle")}</h2>
+
+    {#if photoUrl}<img class="preview" src={photoUrl} alt="" />{/if}
+    {#if aiStatus}
+      <p class="notice" class:warn={aiStatus !== "ok"} role="status">{t(`capture.ai.${aiStatus}`)}</p>
+    {/if}
 
     <fieldset>
       <legend>{t("field.type")}</legend>
@@ -166,6 +238,12 @@
   .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .segmented button { padding: 0 6px; }
   .actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 6px; }
-  .done .big { font-size: 1.2rem; font-weight: 600; margin: 0; }
+  .done .big, .start .big { font-size: 1.2rem; font-weight: 600; margin: 0; }
+  .start { display: grid; gap: 14px; text-align: center; }
+  .shoot { min-height: 120px; font-size: 1.2rem; gap: 12px; }
+  .shoot svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+  .preview { width: 100%; max-height: 260px; object-fit: contain; border-radius: 12px; background: var(--bg); }
+  .notice { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--wine-soft); }
+  .notice.warn { background: transparent; border: 1px solid var(--fail); color: var(--fail); }
   .done .muted { margin: 0 0 6px; }
 </style>

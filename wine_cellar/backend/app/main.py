@@ -7,6 +7,8 @@ import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.ai import AiService
+from app.capture import build_router as capture_router
 from app.db import Database
 from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
 from app.labels import LabelStore
@@ -22,6 +24,7 @@ class Settings:
     supervisor_token: str | None = None
     ha_url: str = SUPERVISOR_CORE_API
     ai_task_entity: str = ""
+    ai_daily_limit: int = 30
     media_dir: Path = Path("/media")
 
 
@@ -31,7 +34,16 @@ def create_app(
     """Build the app. Tests pass `ha_transport` to stand in for Home Assistant."""
     app = FastAPI(title="Wine Cellar", version=settings.version)
     db = Database(settings.db_path)
-    app.include_router(wines_router(db, LabelStore(settings.media_dir)))
+    labels = LabelStore(settings.media_dir)
+
+    def ha_factory() -> HomeAssistantClient | None:
+        if not settings.supervisor_token:
+            return None
+        return HomeAssistantClient(settings.supervisor_token, settings.ha_url, ha_transport)
+
+    ai = AiService(db, ha_factory, settings.ai_task_entity, settings.ai_daily_limit)
+    app.include_router(wines_router(db, labels))
+    app.include_router(capture_router(ai, labels, db))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -39,15 +51,7 @@ def create_app(
 
     @app.post("/api/system-check")
     async def system_check() -> dict[str, list[Check]]:
-        if not settings.supervisor_token:
-            checks = await run_system_check(None, settings.ai_task_entity, settings.media_dir)
-            return {"checks": checks}
-        ha = HomeAssistantClient(settings.supervisor_token, settings.ha_url, ha_transport)
-        try:
-            checks = await run_system_check(ha, settings.ai_task_entity, settings.media_dir)
-        finally:
-            await ha.aclose()
-        return {"checks": checks}
+        return {"checks": await run_system_check(ai, settings.media_dir)}
 
     # Mounted last so every /api route above wins. Asset URLs in the built
     # frontend are relative, which keeps them working under the Ingress prefix.

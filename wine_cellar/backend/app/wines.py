@@ -34,6 +34,8 @@ class BottlesIn(BaseModel):
 
 class WineCreate(WineFields):
     bottles: BottlesIn
+    # The capture photo uploaded before saving (from /api/labels/read), if any.
+    draft_label: str | None = Field(default=None, max_length=64)
 
 
 class Wine(WineFields):
@@ -139,6 +141,25 @@ def update_wine(conn: sqlite3.Connection, wine_id: int, fields: WineFields) -> b
     return cursor.rowcount > 0
 
 
+# Fields the AI may fill in on an existing wine. Producer and type are always set by the user.
+FILLABLE_FIELDS = ("name", "vintage", "country", "region", "grapes")
+
+
+def fill_empty_fields(conn: sqlite3.Connection, wine_id: int, suggested: dict[str, Any]) -> list[str]:
+    """Copy suggested values into fields that are still empty; never overwrite. Returns filled names."""
+    wine = get_wine(conn, wine_id)
+    assert wine is not None
+    current = WineFields.model_validate(wine.model_dump())
+    updates = {
+        name: suggested[name]
+        for name in FILLABLE_FIELDS
+        if name in suggested and getattr(current, name) in ("", None, [])
+    }
+    if updates:
+        update_wine(conn, wine_id, WineFields.model_validate(current.model_dump() | updates))
+    return sorted(updates)
+
+
 def delete_wine(conn: sqlite3.Connection, wine_id: int) -> bool:
     return conn.execute("DELETE FROM wine WHERE id = ?", (wine_id,)).rowcount > 0
 
@@ -169,6 +190,8 @@ def build_router(db: Database, labels: LabelStore) -> APIRouter:
     def create_route(wine: WineCreate, user: UserHeader = "") -> WineDetail:
         with db.connect() as conn:
             wine_id = create_wine(conn, wine, user)
+            if wine.draft_label and (label := labels.adopt(wine.draft_label, wine_id)):
+                set_label_image(conn, wine_id, label)
             detail = get_wine(conn, wine_id)
         assert detail is not None
         return detail
