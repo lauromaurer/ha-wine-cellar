@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+Inventory and capture (module 1) and AI settings (module 1b) complete.
+
+- Quick capture for stocking the cellar: photo, quantity and size in the cellar, the AI reads in
+  the background; check and save later in "To check" (also "read all again" after the daily limit)
+- Duplicates: a wine already in the cellar is recognised (also after corrections);
+  one tap adds the bottles instead of a second entry
+- "Add bottles" on the wine's page
+- Settings behind a gear icon in the header (administrators)
+
 ## 0.2.0b6 (beta)
 
 - Fix: AI answers with many fields failed with "Schema is too complex"; every field is now
