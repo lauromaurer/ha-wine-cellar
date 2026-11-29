@@ -6,7 +6,7 @@ Open the app from the sidebar (**Weinkeller**). Every Home Assistant user can op
 
 | Option | Meaning |
 | --- | --- |
-| `ai_task_entity` | AI Task entity used for AI features, e.g. `ai_task.claude_ai_task`. Leave empty to use Home Assistant's preferred AI Task entity. |
+| `ai_task_entity` | AI Task entity used for AI features, e.g. `ai_task.claude_ai_task`. Leave empty if Home Assistant has exactly one AI Task entity; with several, choose one here. |
 
 ## System check
 

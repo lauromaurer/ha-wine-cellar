@@ -133,13 +133,34 @@ def test_missing_configured_entity_fails_and_lists_what_exists(tmp_path: Path) -
     assert ha.ai_calls() == []
 
 
-def test_without_configured_entity_home_assistant_picks_its_preferred_one(tmp_path: Path) -> None:
-    ha = FakeHomeAssistant()
+def test_without_configured_entity_the_only_one_is_used(tmp_path: Path) -> None:
+    ha = FakeHomeAssistant(entities=("ai_task.claude_ai_task",))
 
     checks = run_check(in_ha(tmp_path, ai_task_entity=""), ha)
 
     assert checks["ai_entity"]["status"] == "ok"
-    assert all("entity_id" not in call for call in ha.ai_calls())
+    assert "ai_task.claude_ai_task" in checks["ai_entity"]["detail"]
+    assert [c["entity_id"] for c in ha.ai_calls()] == ["ai_task.claude_ai_task"] * 2
+
+
+def test_without_configured_entity_several_candidates_ask_to_choose(tmp_path: Path) -> None:
+    ha = FakeHomeAssistant(entities=("ai_task.claude_ai_task", "ai_task.openai_ai_task"))
+
+    checks = run_check(in_ha(tmp_path, ai_task_entity=""), ha)
+
+    assert checks["ai_entity"]["status"] == "fail"
+    assert "ai_task.openai_ai_task" in checks["ai_entity"]["detail"]
+    assert checks["structured_output"]["status"] == "skipped"
+    assert ha.ai_calls() == []
+
+
+def test_no_ai_task_entity_at_all_fails(tmp_path: Path) -> None:
+    ha = FakeHomeAssistant(entities=())
+
+    checks = run_check(in_ha(tmp_path, ai_task_entity=""), ha)
+
+    assert checks["ai_entity"]["status"] == "fail"
+    assert ha.ai_calls() == []
 
 
 def test_unusable_ai_answer_is_reported_not_raised(tmp_path: Path) -> None:

@@ -47,41 +47,44 @@ async def run_system_check(
         checks.append(Check(id="home_assistant", status="fail", detail=str(err)))
         return _skip_rest(checks, "Home Assistant not reachable")
 
-    entity_check = await _check_entity(ha, ai_task_entity)
+    entity_check, entity_id = await _resolve_entity(ha, ai_task_entity)
     checks.append(entity_check)
-    if entity_check["status"] != "ok":
+    if entity_id is None:
         return _skip_rest(checks, "no usable AI Task entity")
 
-    entity_id = ai_task_entity or None
     checks.append(await _check_structured_output(ha, entity_id))
     checks.append(await _check_attachment(ha, entity_id, media_dir))
     return checks
 
 
-async def _check_entity(ha: HomeAssistantClient, ai_task_entity: str) -> Check:
+async def _resolve_entity(
+    ha: HomeAssistantClient, ai_task_entity: str
+) -> tuple[Check, str | None]:
+    """Pick the AI Task entity to use, or explain why there is none.
+
+    Always resolves to an explicit entity: relying on Home Assistant's
+    "preferred" entity fails when the user never chose one.
+    """
     try:
         found = await ha.entity_ids("ai_task")
     except HomeAssistantError as err:
-        return Check(id="ai_entity", status="fail", detail=str(err))
+        return Check(id="ai_entity", status="fail", detail=str(err)), None
     listing = ", ".join(found) or "none"
     if ai_task_entity:
         if ai_task_entity in found:
-            return Check(id="ai_entity", status="ok", detail=ai_task_entity)
-        return Check(
-            id="ai_entity",
-            status="fail",
-            detail=f"{ai_task_entity} not found (available: {listing})",
-        )
+            return Check(id="ai_entity", status="ok", detail=ai_task_entity), ai_task_entity
+        detail = f"{ai_task_entity} not found (available: {listing})"
+        return Check(id="ai_entity", status="fail", detail=detail), None
+    if len(found) == 1:
+        detail = f"{found[0]} (the only AI Task entity)"
+        return Check(id="ai_entity", status="ok", detail=detail), found[0]
     if found:
-        return Check(
-            id="ai_entity",
-            status="ok",
-            detail=f"none configured, Home Assistant uses its preferred one (available: {listing})",
-        )
-    return Check(id="ai_entity", status="fail", detail="no ai_task entity in Home Assistant")
+        detail = f"several AI Task entities, choose one in the app configuration: {listing}"
+        return Check(id="ai_entity", status="fail", detail=detail), None
+    return Check(id="ai_entity", status="fail", detail="no ai_task entity in Home Assistant"), None
 
 
-async def _check_structured_output(ha: HomeAssistantClient, entity_id: str | None) -> Check:
+async def _check_structured_output(ha: HomeAssistantClient, entity_id: str) -> Check:
     try:
         data = await ha.generate_data(
             task_name="wine cellar system check",
@@ -95,7 +98,7 @@ async def _check_structured_output(ha: HomeAssistantClient, entity_id: str | Non
 
 
 async def _check_attachment(
-    ha: HomeAssistantClient, entity_id: str | None, media_dir: Path
+    ha: HomeAssistantClient, entity_id: str, media_dir: Path
 ) -> Check:
     try:
         folder = media_dir / MEDIA_SUBDIR

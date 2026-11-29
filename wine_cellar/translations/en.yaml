@@ -3,4 +3,4 @@ configuration:
     name: AI Task entity
     description: >-
       Home Assistant AI Task entity used for label reading and pairing,
-      e.g. ai_task.claude_ai_task. Leave empty to use Home Assistant's preferred one.
+      e.g. ai_task.claude_ai_task. Leave empty if there is only one AI Task entity.
