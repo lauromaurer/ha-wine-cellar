@@ -4,7 +4,14 @@
   import { api, type BoxView, type Cellar, type RackView, type Wine } from "../lib/api";
   import { errorText } from "../lib/cellar";
   import { t } from "../lib/i18n.svelte";
+  import { toLabelJpeg } from "../lib/image";
   import TypeDot from "../lib/TypeDot.svelte";
+
+  /** A Rack from a photo: the AI's proposal fills the new-Rack form, the photo stays beside it. */
+  let camera = $state<HTMLInputElement>();
+  let photoUrl = $state<string | null>(null);
+  let photoNote = $state("");
+  let counting = $state(false);
 
   let cellar = $state<Cellar | null>(null);
   let wines = $state<Wine[]>([]);
@@ -37,7 +44,7 @@
     message = "";
     try {
       await work();
-      editing = null;
+      closeForm();
       deleting = null;
       cellar = await api.getCellar();
     } catch (err) {
@@ -78,8 +85,43 @@
     return ids;
   }
 
-  function saveRack(rack: RackView): void {
-    act(() => api.updateRack(rack.id, { name: draft.name.trim(), rows: draft.rows, per_row: draft.per_row }));
+  function saveRack(id: number | null): void {
+    const rack = { name: draft.name.trim(), rows: draft.rows, per_row: draft.per_row };
+    // A new Rack without a name gets the next free letter from the app.
+    act(() => (id === null ? api.createRack({ ...rack, name: rack.name || undefined }) : api.updateRack(id, rack)));
+  }
+
+  function closeForm(): void {
+    editing = null;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = null;
+    photoNote = "";
+  }
+
+  /** Photo → one AI call → the new-Rack form, filled in. Any problem leaves the form for typing. */
+  async function fromPhoto(): Promise<void> {
+    const file = camera?.files?.[0];
+    if (camera) camera.value = "";
+    if (!file) return;
+    closeForm();
+    draft = { ...draft, name: "", rows: 13, per_row: 8 };
+    photoUrl = URL.createObjectURL(file);
+    editing = "rack-new";
+    message = "";
+    counting = true;
+    try {
+      const proposal = await api.rackFromPhoto(await api.uploadDraft(await toLabelJpeg(file)));
+      if (proposal.status === "ok" && proposal.rows && proposal.per_row && proposal.confidence) {
+        draft = { ...draft, rows: proposal.rows, per_row: proposal.per_row };
+        photoNote = t("setup.photo.ok", { confidence: t(`setup.photo.confidence.${proposal.confidence}`) });
+      } else {
+        photoNote = t(`setup.photo.${proposal.status === "ok" ? "failed" : proposal.status}`);
+      }
+    } catch {
+      photoNote = t("setup.photo.failed");
+    } finally {
+      counting = false;
+    }
   }
 
   function saveBox(id: number | null): void {
@@ -100,19 +142,26 @@
   <section class="card">
     <h3>{t("setup.racks")}</h3>
     <p class="muted hint">{t("setup.racksHint")}</p>
+    {#snippet rackForm(id: number | null)}
+      <form class="form" onsubmit={(e) => (e.preventDefault(), saveRack(id))}>
+        {#if id === null}
+          <label>{t("setup.name")}<input bind:value={draft.name} maxlength="40" placeholder={t("setup.nextLetter")} /></label>
+        {:else}
+          <label>{t("setup.name")}<input bind:value={draft.name} required maxlength="40" /></label>
+        {/if}
+        <label>{t("setup.rows")}<input type="number" bind:value={draft.rows} min="1" max="50" required disabled={counting} /></label>
+        <label>{t("setup.perRow")}<input type="number" bind:value={draft.per_row} min="1" max="50" required disabled={counting} /></label>
+        <div class="buttons">
+          <button type="button" onclick={closeForm}>{t("form.cancel")}</button>
+          <button class="primary" disabled={busy || counting}>{t("form.save")}</button>
+        </div>
+      </form>
+    {/snippet}
     <ul>
       {#each cellar.racks as rack, i (rack.id)}
         <li>
           {#if editing === `rack-${rack.id}`}
-            <form class="form" onsubmit={(e) => (e.preventDefault(), saveRack(rack))}>
-              <label>{t("setup.name")}<input bind:value={draft.name} required maxlength="40" /></label>
-              <label>{t("setup.rows")}<input type="number" bind:value={draft.rows} min="1" max="50" required /></label>
-              <label>{t("setup.perRow")}<input type="number" bind:value={draft.per_row} min="1" max="50" required /></label>
-              <div class="buttons">
-                <button type="button" onclick={() => (editing = null)}>{t("form.cancel")}</button>
-                <button class="primary" disabled={busy}>{t("form.save")}</button>
-              </div>
-            </form>
+            {@render rackForm(rack.id)}
           {:else}
             <div class="line">
               <span class="what">
@@ -137,10 +186,26 @@
         </li>
       {/each}
     </ul>
-    <button class="dashed" onclick={() => act(() => api.createRack({ rows: 13, per_row: 8 }))} disabled={busy}>
-      + {t("setup.addRack")}
-    </button>
+    {#if editing === "rack-new"}
+      <div class="from-photo">
+        {#if photoUrl}<img src={photoUrl} alt={t("setup.photo.alt")} />{/if}
+        <div class="proposal">
+          <p class="muted" role="status">{counting ? t("setup.photo.counting") : photoNote}</p>
+          {@render rackForm(null)}
+        </div>
+      </div>
+    {:else}
+      <div class="add">
+        <button class="dashed" onclick={() => act(() => api.createRack({ rows: 13, per_row: 8 }))} disabled={busy}>
+          + {t("setup.addRack")}
+        </button>
+        <button class="dashed" onclick={() => camera?.click()} disabled={busy}>{t("setup.photo.button")}</button>
+      </div>
+      <p class="muted hint">{t("setup.photo.hint")}</p>
+    {/if}
   </section>
+  <!-- capture="environment" opens the rear camera directly on phones. -->
+  <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={fromPhoto} />
 
   <section class="card">
     <h3>{t("setup.boxes")}</h3>
@@ -220,4 +285,9 @@
     border: 1px solid var(--border); border-radius: 12px; padding: 0 10px; min-height: 48px; width: 100%;
   }
   .dashed { border-style: dashed; }
+  .add { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .from-photo { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
+  .from-photo img { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: var(--bg); }
+  .proposal { display: grid; gap: 10px; }
+  .proposal p { margin: 0; }
 </style>

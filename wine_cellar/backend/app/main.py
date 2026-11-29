@@ -23,6 +23,7 @@ from app.captures import build_router as captures_router
 from app.db import Database
 from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
 from app.labels import LabelStore
+from app.rack_photo import build_router as rack_photo_router
 from app.system_check import Check, run_system_check
 from app.users import AdminCheck, everyone_is_admin, ha_admin_check
 from app.wines import build_router as wines_router
@@ -104,6 +105,7 @@ def create_app(
             else everyone_is_admin
         )
     app.include_router(ai_settings_router(ai, admin_check))
+    app.include_router(rack_photo_router(ai, labels, admin_check))
     app.include_router(cellar_router(db, admin_check))
 
     @app.get("/api/health")

@@ -177,6 +177,15 @@ export interface Duplicate {
   bottle_count: number;
 }
 
+/** The AI's count of a Rack photo; rows, per_row and confidence are null unless status is "ok". */
+export interface RackProposal {
+  status: AiStatus;
+  rows: number | null;
+  per_row: number | null;
+  confidence: "high" | "medium" | "low" | null;
+  detail: string;
+}
+
 /** The AI's reading of a bottle's label photos (drafts until the wine is saved), with profile. */
 export interface LabelReading {
   status: AiStatus;
@@ -320,6 +329,9 @@ export const api = {
     request<Cellar>(`api/bottles/${bottleId}/location`, { method: "PUT", body: JSON.stringify(place) }),
   createRack: (rack: { rows: number; per_row: number; name?: string }) =>
     request<Rack>("api/racks", { method: "POST", body: JSON.stringify(rack) }),
+  /** One AI call: count the Rows and Bottles per Row on a photo (a draft). Saves nothing. */
+  rackFromPhoto: (draft: string) =>
+    request<RackProposal>("api/racks/from-photo", { method: "POST", body: JSON.stringify({ draft }) }),
   updateRack: (id: number, rack: RackChange) =>
     request<Rack>(`api/racks/${id}`, { method: "PUT", body: JSON.stringify(rack) }),
   deleteRack: (id: number) => request<void>(`api/racks/${id}`, { method: "DELETE" }),
