@@ -109,7 +109,7 @@
   "profile.price": "Richtpreis",
   "profile.estimate": "Schätzung der KI",
   "profile.hint": "Die KI beschreibt Geschmack, Trinkfenster und Richtpreis. Läuft im Hintergrund.",
-  "nav.settings": "KI-Einstellungen",
+  "nav.settings": "Einstellungen",
   "settings.title": "KI-Einstellungen",
   "settings.forbidden": "Nur Administratoren von Home Assistant können die KI-Einstellungen ändern.",
   "settings.provider": "KI-Anbieter",
@@ -132,5 +132,6 @@
   "capture.analysingHint": "Das kann bis zu einer Minute dauern.",
   "settings.test.failed": "Die KI hat nicht geantwortet. Schlüssel und Modell prüfen (Details unten).",
   "settings.test.limit": "Das KI-Tageslimit ist für heute erreicht.",
-  "settings.test.unavailable": "Die KI ist nicht verfügbar (Details unten)."
+  "settings.test.unavailable": "Die KI ist nicht verfügbar (Details unten).",
+  "settings.page": "Einstellungen"
 }

@@ -109,7 +109,7 @@
   "profile.price": "Typical price",
   "profile.estimate": "AI estimate",
   "profile.hint": "The AI describes taste, drinking window and typical price. Runs in the background.",
-  "nav.settings": "AI settings",
+  "nav.settings": "Settings",
   "settings.title": "AI settings",
   "settings.forbidden": "Only Home Assistant administrators can change the AI settings.",
   "settings.provider": "AI provider",
@@ -132,5 +132,6 @@
   "capture.analysingHint": "This can take up to a minute.",
   "settings.test.failed": "The AI did not answer. Check the key and model (details below).",
   "settings.test.limit": "Today's daily AI limit is reached.",
-  "settings.test.unavailable": "The AI is not available (details below)."
+  "settings.test.unavailable": "The AI is not available (details below).",
+  "settings.page": "Settings"
 }

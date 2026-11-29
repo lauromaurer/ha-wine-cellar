@@ -32,6 +32,14 @@
       {:else}
         <button onclick={() => history.back()}>‹ {t("nav.back")}</button>
       {/if}
+      {#if isAdmin && route.name !== "settings"}
+        <a class="button icon" href="#/settings" aria-label={t("nav.settings")} title={t("nav.settings")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="3.2" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
+          </svg>
+        </a>
+      {/if}
     </nav>
   </header>
 
@@ -46,6 +54,8 @@
   {:else if route.name === "system"}
     <SystemCheck />
   {:else if route.name === "settings"}
+    <!-- Settings page: AI first; more sections (about, links) can follow. -->
+    <h2 class="page-title">{t("settings.page")}</h2>
     <AiSettings />
   {/if}
 
@@ -56,13 +66,16 @@
       {/each}
     </div>
     <a href="#/system">{t("nav.system")}</a>
-    {#if isAdmin}<a href="#/settings">⚙ {t("nav.settings")}</a>{/if}
     {#if version}<span>{t("app.version", { version })}</span>{/if}
   </footer>
 </main>
 
 <style>
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  nav { display: flex; gap: 8px; align-items: center; }
+  .icon { padding: 0; width: 48px; }
+  .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+  .page-title { margin: 0 0 12px; font-size: 1.4rem; }
   .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
   .glass {
     width: 36px; height: 36px; flex: none; fill: none; stroke: var(--wine);
