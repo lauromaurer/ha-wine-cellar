@@ -16,6 +16,9 @@ from app.main import Settings, create_app
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request is too noisy
 
+# Home Assistant's Supervisor, the only sender of Ingress requests (and their user headers).
+SUPERVISOR_ADDRESS = "172.30.32.2"
+
 OPTIONS_FILE = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))
 
 
@@ -41,8 +44,13 @@ def settings_from_env() -> Settings:
         supervisor_token=os.environ.get("SUPERVISOR_TOKEN") or None,
         # Development only: point the app at a stand-in Home Assistant.
         ha_url=os.environ.get("HA_URL", SUPERVISOR_CORE_API),
-        # Inside HA only the Supervisor (Ingress) may connect; locally anyone on this machine.
-        trusted_proxy="172.30.32.2" if os.environ.get("SUPERVISOR_TOKEN") and not os.environ.get("HA_URL") else None,
+        # Inside HA only the Supervisor (Ingress) may connect. With HA_URL (local development
+        # against a stand-in HA) the restriction is off: never set HA_URL inside Home Assistant.
+        trusted_proxy=(
+            SUPERVISOR_ADDRESS
+            if os.environ.get("SUPERVISOR_TOKEN") and not os.environ.get("HA_URL")
+            else None
+        ),
         ai_task_entity=str(options.get("ai_task_entity") or ""),
         ai_daily_limit=_int_option(options, "ai_daily_limit", 30),
         media_dir=Path(os.environ.get("MEDIA_DIR", "/media")),

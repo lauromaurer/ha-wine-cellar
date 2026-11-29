@@ -125,7 +125,7 @@
       </button>
       {#if testResult}
         <p class={testResult.status === "ok" ? "ok" : "error"} role="status">
-          {testResult.status === "ok" ? `✓ ${t("settings.test.ok")}` : t(`capture.ai.${testResult.status}`)}
+          {testResult.status === "ok" ? "✓ " : ""}{t(`settings.test.${testResult.status}`)}
           {#if testResult.detail}<small class="detail">{testResult.detail}</small>{/if}
         </p>
       {/if}

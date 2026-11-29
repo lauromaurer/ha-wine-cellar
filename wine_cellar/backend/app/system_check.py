@@ -64,11 +64,7 @@ async def _run(ai: AiService, ha: HomeAssistantClient, media_dir: Path) -> list[
 
 
 async def _check_structured_output(ai: AiService) -> Check:
-    result = await ai.generate(
-        task_name="wine cellar system check",
-        instructions="This is a connection test. Put the word OK into the field 'answer'.",
-        fields={"answer": "The word OK"},
-    )
+    result = await ai.connection_test(task_name="wine cellar system check")
     return _expect_text(result, "answer", "structured_output")
 
 

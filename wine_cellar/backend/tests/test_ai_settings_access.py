@@ -90,3 +90,20 @@ def test_when_running_in_ha_only_the_supervisor_may_connect(tmp_path: Path) -> N
     response = client.get("/api/health")  # the test client is not 172.30.32.2
 
     assert response.status_code == 403
+
+
+def test_only_the_offered_models_can_be_chosen(tmp_path: Path) -> None:
+    client = client_for(in_ha(tmp_path))
+    change = {"provider": "anthropic", "anthropic_api_key": VALID_KEY}
+
+    ok = client.put("/api/ai-settings", json=change | {"anthropic_model": "claude-sonnet-5-5"}, headers=as_user(ADMIN))
+    typo = client.put("/api/ai-settings", json=change | {"anthropic_model": "claude-sonet"}, headers=as_user(ADMIN))
+
+    assert ok.status_code == 200
+    assert typo.status_code == 422
+
+
+def test_odd_answers_from_home_assistant_mean_not_admin() -> None:
+    from tests.test_admin_check import check_with_users
+
+    assert check_with_users("not a list of users") == [False]

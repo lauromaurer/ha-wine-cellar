@@ -12,7 +12,6 @@ import time
 from collections.abc import Awaitable, Callable
 
 from websockets.asyncio.client import connect
-from websockets.exceptions import WebSocketException
 
 AdminCheck = Callable[[str | None], Awaitable[bool]]
 
@@ -39,7 +38,7 @@ def ha_admin_check(token: str, url: str = SUPERVISOR_CORE_WEBSOCKET) -> AdminChe
             return cached[1]
         try:
             users = await _list_users(token, url)
-        except (OSError, TimeoutError, WebSocketException, ValueError, KeyError) as err:
+        except Exception as err:  # any problem at all: not an admin (fail closed)
             logger.warning("cannot check admin status: %r", err)
             return False  # fail closed, and don't cache the failure
         user = next((u for u in users if u.get("id") == user_id), None)

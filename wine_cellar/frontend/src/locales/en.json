@@ -129,5 +129,8 @@
   "settings.test.ok": "The AI answers.",
   "settings.usage": "Today {calls} of {limit} AI calls used (daily limit in the app's configuration).",
   "capture.analysing": "Reading the label and writing the profile …",
-  "capture.analysingHint": "This can take up to a minute."
+  "capture.analysingHint": "This can take up to a minute.",
+  "settings.test.failed": "The AI did not answer. Check the key and model (details below).",
+  "settings.test.limit": "Today's daily AI limit is reached.",
+  "settings.test.unavailable": "The AI is not available (details below)."
 }

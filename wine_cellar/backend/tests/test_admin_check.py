@@ -31,9 +31,9 @@ def fake_ha(token: str = "secret", users: Any = USERS) -> Callable[[ServerConnec
     return handler
 
 
-def check(user_ids: list[str | None], token: str = "secret") -> list[bool]:
+def check(user_ids: list[str | None], token: str = "secret", users: Any = USERS) -> list[bool]:
     async def run() -> list[bool]:
-        async with serve(fake_ha(), "127.0.0.1", 0) as server:
+        async with serve(fake_ha(users=users), "127.0.0.1", 0) as server:
             port = server.sockets[0].getsockname()[1]
             is_admin = ha_admin_check(token, f"ws://127.0.0.1:{port}")
             return [await is_admin(u) for u in user_ids]
@@ -56,3 +56,12 @@ def test_an_unreachable_home_assistant_means_nobody_is_admin() -> None:
         return await is_admin("u-admin")
 
     assert asyncio.run(run()) is False
+
+
+def check_with_users(users: Any) -> list[bool]:
+    return check(["u-admin"], users=users)
+
+
+def test_users_without_a_proper_group_list_are_not_admin() -> None:
+    assert check_with_users([{"id": "u-admin", "group_ids": "system-admin"}]) == [False]
+    assert check_with_users([{"id": "u-admin"}, 42]) == [False]

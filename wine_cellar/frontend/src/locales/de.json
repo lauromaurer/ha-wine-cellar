@@ -129,5 +129,8 @@
   "settings.test.ok": "Die KI antwortet.",
   "settings.usage": "Heute {calls} von {limit} KI-Aufrufen verbraucht (Tageslimit in der Konfiguration der App).",
   "capture.analysing": "Lese Etikett und erstelle Profil …",
-  "capture.analysingHint": "Das kann bis zu einer Minute dauern."
+  "capture.analysingHint": "Das kann bis zu einer Minute dauern.",
+  "settings.test.failed": "Die KI hat nicht geantwortet. Schlüssel und Modell prüfen (Details unten).",
+  "settings.test.limit": "Das KI-Tageslimit ist für heute erreicht.",
+  "settings.test.unavailable": "Die KI ist nicht verfügbar (Details unten)."
 }

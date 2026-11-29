@@ -9,6 +9,7 @@ dependencies = [
     "httpx>=0.28",
     "anthropic>=1",
     "websockets>=15",
+    "httpx2>=2.16",
 ]
 
 [dependency-groups]

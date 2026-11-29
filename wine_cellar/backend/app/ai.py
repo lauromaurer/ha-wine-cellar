@@ -31,7 +31,10 @@ from app.ha import HomeAssistantClient, HomeAssistantError
 
 AiStatus = Literal["ok", "limit", "failed", "unavailable"]
 Provider = Literal["ha", "anthropic"]
-DEFAULT_ANTHROPIC_MODEL = "claude-haiku-5-5"
+# The models offered on the settings page (cheapest first).
+AnthropicModel = Literal["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
+ANTHROPIC_MODELS: tuple[AnthropicModel, ...] = ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")
+DEFAULT_ANTHROPIC_MODEL: AnthropicModel = "claude-haiku-5-5"
 AI_TIMEOUT_SECONDS = 180.0
 
 # Warnings appear in the app's Log tab in Home Assistant.
@@ -52,7 +55,7 @@ class AiImage:
 
 
 @dataclass(frozen=True)
-class AiRequest:
+class AiCallSpec:
     task_name: str
     instructions: str
     fields: dict[str, str]  # field name -> description; the answer has exactly these
@@ -66,7 +69,7 @@ class AiRequest:
 class AiConfig:
     provider: Provider = "ha"
     anthropic_api_key: str = ""
-    anthropic_model: str = DEFAULT_ANTHROPIC_MODEL
+    anthropic_model: AnthropicModel = DEFAULT_ANTHROPIC_MODEL
 
 
 class AiSettingsStore:
@@ -83,6 +86,8 @@ class AiSettingsStore:
         if not isinstance(raw, dict):
             return AiConfig()
         known = {k: v for k, v in raw.items() if k in AiConfig.__dataclass_fields__}
+        if known.get("anthropic_model") not in ANTHROPIC_MODELS:
+            known.pop("anthropic_model", None)  # e.g. a model no longer offered
         try:
             return AiConfig(**known)
         except TypeError:
@@ -126,7 +131,7 @@ class AiProvider(Protocol):
     def unavailable_reason(self) -> str | None:
         """Why this provider cannot be used right now, or None."""
 
-    async def generate(self, request: AiRequest) -> AiResult: ...
+    async def generate(self, request: AiCallSpec) -> AiResult: ...
 
 
 async def find_ai_entity(ha: HomeAssistantClient, configured: str) -> tuple[str | None, str]:
@@ -158,7 +163,7 @@ class HaAiTaskProvider:
     def unavailable_reason(self) -> str | None:
         return None if self._ha else "not running inside Home Assistant"
 
-    async def generate(self, request: AiRequest) -> AiResult:
+    async def generate(self, request: AiCallSpec) -> AiResult:
         assert self._ha is not None
         try:
             entity, reason = await find_ai_entity(self._ha, self._configured_entity)
@@ -191,7 +196,7 @@ class AnthropicProvider:
     def __init__(
         self,
         api_key: str,
-        model: str,
+        model: AnthropicModel,
         media_dir: Path,
         transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
@@ -203,7 +208,7 @@ class AnthropicProvider:
     def unavailable_reason(self) -> str | None:
         return None if self._api_key else "no Anthropic API key set (AI settings)"
 
-    async def generate(self, request: AiRequest) -> AiResult:
+    async def generate(self, request: AiCallSpec) -> AiResult:
         try:
             content: list[ImageBlockParam | TextBlockParam] = [
                 self._image_block(i) for i in request.images
@@ -221,10 +226,7 @@ class AnthropicProvider:
             "required": list(request.fields),
             "additionalProperties": False,
         }
-        output_config: OutputConfigParam = {
-            "format": {"type": "json_schema", "schema": schema},
-            "effort": "low",  # simple extraction: fast and cheap
-        }
+        output_config: OutputConfigParam = {"format": {"type": "json_schema", "schema": schema}}
         http_client = (
             anthropic.DefaultAsyncHttpxClient(transport=self._transport) if self._transport else None
         )
@@ -322,6 +324,17 @@ class AiService:
         with self._db.connect() as conn:
             return ai_calls_today(conn)
 
+    async def connection_test(self, task_name: str = "wine cellar connection test") -> AiResult:
+        """The smallest structured AI call: proves the provider answers in the agreed format."""
+        result = await self.generate(
+            task_name=task_name,
+            instructions="This is a connection test. Put the word OK into the field 'answer'.",
+            fields={"answer": "The word OK"},
+        )
+        if result.status == "ok" and not str(result.data.get("answer", "")).strip():
+            return AiResult("failed", result.data, f"AI answer unusable: {result.data!r}"[:300])
+        return result
+
     async def generate(
         self,
         task_name: str,
@@ -329,7 +342,7 @@ class AiService:
         fields: dict[str, str],
         images: list[AiImage] | None = None,
     ) -> AiResult:
-        request = AiRequest(task_name, instructions, fields, tuple(images or ()))
+        request = AiCallSpec(task_name, instructions, fields, tuple(images or ()))
         config = self.settings.load()
         logger.info("AI call %r started (%s)", task_name, config.provider)
         started = time.monotonic()
@@ -343,7 +356,7 @@ class AiService:
             )
         return result
 
-    async def _generate(self, request: AiRequest, config: AiConfig) -> AiResult:
+    async def _generate(self, request: AiCallSpec, config: AiConfig) -> AiResult:
         ha = self._ha_factory() if config.provider == "ha" else None
         try:
             provider: AiProvider = (

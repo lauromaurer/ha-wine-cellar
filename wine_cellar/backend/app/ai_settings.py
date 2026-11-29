@@ -9,10 +9,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, StringConstraints
 
-from app.ai import DEFAULT_ANTHROPIC_MODEL, AiConfig, AiService, AiStatus, Provider
+from app.ai import DEFAULT_ANTHROPIC_MODEL, AiConfig, AiService, AiStatus, AnthropicModel, Provider
 from app.users import AdminCheck
 
-ModelName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 ApiKey = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 
 
@@ -26,7 +25,7 @@ class AiSettingsOut(BaseModel):
 
 class AiSettingsIn(BaseModel):
     provider: Provider
-    anthropic_model: ModelName = DEFAULT_ANTHROPIC_MODEL
+    anthropic_model: AnthropicModel = DEFAULT_ANTHROPIC_MODEL
     # Only sent when the user types a new key; omitted or empty keeps the stored one.
     anthropic_api_key: ApiKey | None = None
 
@@ -91,11 +90,7 @@ def build_router(ai: AiService, is_admin: AdminCheck) -> APIRouter:
     @admin.post("/test")
     async def test_route() -> ConnectionTestResult:
         """One small AI call with the saved settings (counts against the Daily AI limit)."""
-        result = await ai.generate(
-            task_name="wine cellar connection test",
-            instructions="This is a connection test. Put the word OK into the field 'answer'.",
-            fields={"answer": "The word OK"},
-        )
+        result = await ai.connection_test()
         return ConnectionTestResult(status=result.status, detail=result.detail)
 
     router.include_router(admin)
