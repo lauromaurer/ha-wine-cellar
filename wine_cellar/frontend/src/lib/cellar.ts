@@ -9,7 +9,7 @@ export function errorText(err: unknown): string {
     const text = t(key);
     if (text !== key) return text;
   }
-  return t("opened.error");
+  return t("error.generic");
 }
 
 /** "Regal A · Reihe 5", "Kiste Barolo" or "nicht platziert". */
