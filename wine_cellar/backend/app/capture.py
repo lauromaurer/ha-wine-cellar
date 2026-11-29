@@ -10,8 +10,10 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.ai import AiService, AiStatus
+from app.analysis import analyse_labels
 from app.db import Database
 from app.labels import InvalidLabel, LabelStore
+from app.profile import ProfileDraft
 from app.wines import WineDetail, fill_empty_fields, get_wine, label_files
 
 
@@ -26,6 +28,7 @@ class ReadRequest(BaseModel):
 class LabelReadResult(BaseModel):
     status: AiStatus
     fields: dict[str, Any]  # suggested Wine fields; may be empty
+    profile: ProfileDraft | None  # pass back as `profile` when saving the wine
     detail: str
 
 
@@ -58,8 +61,13 @@ def build_router(ai: AiService, labels: LabelStore, db: Database) -> APIRouter:
         """Read all photos of one bottle in a single AI call. Never fails because of the AI."""
         if not all(labels.is_draft(name) for name in body.drafts):
             raise HTTPException(422, "unknown draft")
-        result = await ai.read_label(body.drafts, lang)
-        return LabelReadResult(status=result.status, fields=result.data, detail=result.detail)
+        analysis = await analyse_labels(ai, body.drafts, lang)
+        return LabelReadResult(
+            status=analysis.status,
+            fields=analysis.fields,
+            profile=analysis.profile,
+            detail=analysis.detail,
+        )
 
     @router.post("/api/wines/{wine_id}/label/read")
     async def fill_route(wine_id: int, lang: Literal["de", "en"] = "de") -> FillResult:
@@ -71,11 +79,11 @@ def build_router(ai: AiService, labels: LabelStore, db: Database) -> APIRouter:
         photos = [name for name in files.values() if name]
         if not photos:
             raise HTTPException(409, "wine has no label photo")
-        result = await ai.read_label(photos, lang)
+        analysis = await analyse_labels(ai, photos, lang)
         with db.connect() as conn:
-            filled = fill_empty_fields(conn, wine_id, result.data) if result.status == "ok" else []
+            filled = fill_empty_fields(conn, wine_id, analysis.fields)
             wine = get_wine(conn, wine_id)
         assert wine is not None
-        return FillResult(status=result.status, filled=filled, wine=wine, detail=result.detail)
+        return FillResult(status=analysis.status, filled=filled, wine=wine, detail=analysis.detail)
 
     return router

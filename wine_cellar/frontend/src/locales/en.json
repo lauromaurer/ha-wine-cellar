@@ -107,5 +107,7 @@
   "capture.backHint": "More on the back? Photograph the back label first; the AI then reads both together.",
   "capture.readNow": "Read now",
   "profile.price": "Typical price",
-  "profile.estimate": "AI estimate"
+  "profile.estimate": "AI estimate",
+  "capture.analysing": "Reading the label and writing the profile …",
+  "capture.analysingHint": "This can take up to a minute."
 }

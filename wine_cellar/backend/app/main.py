@@ -40,7 +40,10 @@ def create_app(
     def ha_factory() -> HomeAssistantClient | None:
         if not settings.supervisor_token:
             return None
-        return HomeAssistantClient(settings.supervisor_token, settings.ha_url, ha_transport)
+        # AI answers with photos and a bilingual profile can take a while.
+        return HomeAssistantClient(
+            settings.supervisor_token, settings.ha_url, ha_transport, timeout=180.0
+        )
 
     ai = AiService(db, ha_factory, settings.ai_task_entity, settings.ai_daily_limit)
     with db.connect() as conn:

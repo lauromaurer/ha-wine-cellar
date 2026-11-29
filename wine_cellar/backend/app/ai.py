@@ -1,13 +1,14 @@
 """Everything about AI calls in one place: availability, the Daily AI limit,
-choosing the AI Task entity, calling it, and tidying what it returns.
+choosing the AI Task entity, calling it, and logging how it went.
+What to ask for and how to read the answers lives with each use (analysis.py, profile.py).
 
 Callers get a result with a status, never an exception: the app must keep
 working when the AI is off, over its limit, or wrong.
 """
 
 import logging
-import re
 import sqlite3
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
@@ -15,7 +16,6 @@ from typing import Any, Literal
 
 from app.db import Database
 from app.ha import HomeAssistantClient, HomeAssistantError
-from app.labels import LABELS_SUBDIR
 
 AiStatus = Literal["ok", "limit", "failed", "unavailable"]
 
@@ -104,9 +104,13 @@ class AiService:
         structure: dict[str, Any],
         attachments: list[dict[str, str]] | None = None,
     ) -> AiResult:
+        started = time.monotonic()
         result = await self._generate(task_name, instructions, structure, attachments)
-        if result.status != "ok":
-            logger.warning("AI call %r: %s (%s)", task_name, result.status, result.detail)
+        seconds = time.monotonic() - started
+        if result.status == "ok":
+            logger.info("AI call %r: ok in %.1f s", task_name, seconds)
+        else:
+            logger.warning("AI call %r: %s after %.1f s (%s)", task_name, result.status, seconds, result.detail)
         return result
 
     async def _generate(
@@ -137,87 +141,3 @@ class AiService:
             return AiResult("failed", detail=str(err))
         finally:
             await ha.aclose()
-
-    async def read_label(self, label_files: list[str], lang: str) -> AiResult:
-        """Read label photos (front, optionally back; files in the labels folder) into Wine fields."""
-        language = "German" if lang == "de" else "English"
-        result = await self.generate(
-            task_name="wine cellar label reading",
-            instructions=(
-                "The attached photos show the labels of one wine bottle (front, and maybe back). "
-                "Read what is printed on them. "
-                "If the grapes are not printed, give the typical grapes of this appellation or "
-                "producer (e.g. Chianti Classico: Sangiovese). Likewise infer country and region "
-                "from the appellation. Leave other fields empty if they are not on the label. "
-                f"Write country and region names in {language}. "
-                "type must be one of: red, white, rose, sparkling, sweet."
-            ),
-            structure=LABEL_STRUCTURE,
-            attachments=[
-                {
-                    "media_content_id": f"media-source://media_source/local/{LABELS_SUBDIR}/{name}",
-                    "media_content_type": "image/jpeg",
-                }
-                for name in label_files
-            ],
-        )
-        if result.status == "ok":
-            result.data = tidy_label_reading(result.data)
-        return result
-
-
-def _text(description: str) -> dict[str, Any]:
-    return {"description": description, "required": False, "selector": {"text": {}}}
-
-
-LABEL_STRUCTURE: dict[str, Any] = {
-    "producer": _text("Producer, winery or château"),
-    "name": _text("Name of the wine or appellation, without producer and vintage"),
-    "vintage": _text("Vintage year with four digits, empty for non-vintage"),
-    "type": _text("One of: red, white, rose, sparkling, sweet"),
-    "country": _text("Country of origin"),
-    "region": _text("Wine region"),
-    "grapes": _text("Grape varieties, comma separated; typical ones for the appellation if not printed"),
-}
-
-# --- Tidying the AI's answer -----------------------------------------------
-
-_TYPE_WORDS = {
-    "red": ["red", "rot", "rosso", "rouge", "tinto"],
-    "white": ["white", "weiss", "weiß", "bianco", "blanc", "blanco"],
-    "rose": ["rose", "rosé", "rosato", "rosado"],
-    "sparkling": [
-        "sparkling", "schaumwein", "sekt", "champagne", "champagner",
-        "cremant", "crémant", "prosecco", "cava", "spumante", "franciacorta",
-    ],
-    "sweet": ["sweet", "süss", "süß", "süsswein", "dessert", "sauternes", "tokaji", "auslese"],
-}
-
-
-def _wine_type(value: str) -> str | None:
-    word = value.strip().casefold()
-    for wine_type, words in _TYPE_WORDS.items():
-        if word in words:
-            return wine_type
-    return None
-
-
-def _clean(value: Any, max_length: int = 200) -> str:
-    return str(value).strip()[:max_length] if value is not None else ""
-
-
-def tidy_label_reading(data: dict[str, Any]) -> dict[str, Any]:
-    """Turn the AI's loose answer into valid Wine fields; drop what doesn't fit."""
-    fields: dict[str, Any] = {}
-    for key in ("producer", "name", "country", "region"):
-        if text := _clean(data.get(key)):
-            fields[key] = text
-    if match := re.search(r"\b(1[89]\d\d|20\d\d|2100)\b", _clean(data.get("vintage"))):
-        fields["vintage"] = int(match.group(1))
-    if (wine_type := _wine_type(_clean(data.get("type")))) is not None:
-        fields["type"] = wine_type
-    grapes = data.get("grapes")
-    names = grapes if isinstance(grapes, list) else re.split(r"[,;/]", _clean(grapes, 500))
-    if cleaned := [g for g in (_clean(n) for n in names) if g][:20]:
-        fields["grapes"] = cleaned
-    return fields

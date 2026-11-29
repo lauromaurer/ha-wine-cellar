@@ -1,8 +1,16 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { api, type AiStatus, type WineDetail, type WineFields, type WineType } from "../lib/api";
+  import {
+    api,
+    type AiStatus,
+    type ProfileDraft,
+    type WineDetail,
+    type WineFields,
+    type WineType,
+  } from "../lib/api";
   import { i18n, t } from "../lib/i18n.svelte";
   import { toLabelJpeg } from "../lib/image";
+  import ProfileView from "../lib/ProfileView.svelte";
   import { go } from "../lib/router.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
   import { BOTTLE_SIZES, formatSize, WINE_TYPES } from "../lib/wine";
@@ -34,6 +42,7 @@
   let draft = $state<string | null>(null);
   let backDraft = $state<string | null>(null);
   let aiStatus = $state<AiStatus | "upload-failed" | null>(null);
+  let profile = $state<ProfileDraft | null>(null);
 
   function openCamera(): void {
     camera.click();
@@ -78,6 +87,7 @@
     try {
       const reading = await api.readLabels(drafts, i18n.lang);
       aiStatus = reading.status;
+      profile = reading.profile;
       const f = reading.fields;
       form = {
         ...form,
@@ -130,7 +140,7 @@
         await api.updateWine(wineId, toFields());
         go(`/wine/${wineId}`);
       } else {
-        saved = await api.createWine(toFields(), { count, size_ml: sizeMl }, { front: draft, back: backDraft }, i18n.lang);
+        saved = await api.createWine(toFields(), { count, size_ml: sizeMl }, { front: draft, back: backDraft }, i18n.lang, profile);
       }
     } catch {
       failed = true;
@@ -147,6 +157,7 @@
     draft = null;
     backDraft = null;
     aiStatus = null;
+    profile = null;
     for (const url of [photoUrl, backPhotoUrl]) if (url) URL.revokeObjectURL(url);
     photoUrl = null;
     backPhotoUrl = null;
@@ -183,7 +194,8 @@
       {#if photoUrl}<img class="preview" src={photoUrl} alt="" />{/if}
       {#if backPhotoUrl}<img class="preview" src={backPhotoUrl} alt="" />{/if}
     </div>
-    <p class="big">{t("capture.reading")}</p>
+    <p class="big">{t("capture.analysing")}</p>
+    <p class="muted">{t("capture.analysingHint")}</p>
   </section>
 {:else if saved}
   <section class="card done">
@@ -260,6 +272,13 @@
       </div>
     {/if}
 
+    {#if profile}
+      <section class="profile">
+        <h3>{t("profile.title")}</h3>
+        <ProfileView profile={profile.profile} drinkFrom={profile.drink_from} drinkUntil={profile.drink_until} />
+      </section>
+    {/if}
+
     <label>{t("field.notes")}
       <textarea bind:value={form.notes} rows="2"></textarea>
     </label>
@@ -294,6 +313,8 @@
   .shoot { min-height: 120px; font-size: 1.2rem; gap: 12px; }
   .shoot svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
   .photos { display: flex; gap: 8px; }
+  .profile { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--bg); }
+  .profile h3 { margin: 0; font-size: 1.05rem; }
   .photos .preview { flex: 1; min-width: 0; }
   .back-label { border-style: dashed; }
   .preview { width: 100%; max-height: 260px; object-fit: contain; border-radius: 12px; background: var(--bg); }

@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from app.ai import AiService
 from app.db import Database
 from app.labels import InvalidLabel, LabelStore
-from app.profile import Profile, ProfileOutcome, write_profile
+from app.profile import Profile, ProfileDraft, ProfileOutcome, write_profile
 
 WineType = Literal["red", "white", "rose", "sparkling", "sweet"]
 LabelSide = Literal["front", "back"]
@@ -43,6 +43,8 @@ class WineCreate(WineFields):
     # Capture photos uploaded before saving (from /api/labels/read), if any.
     draft_label: str | None = Field(default=None, max_length=64)
     draft_back_label: str | None = Field(default=None, max_length=64)
+    # The profile written during capture; without it, one is written in the background.
+    profile: ProfileDraft | None = None
 
 
 class Wine(WineFields):
@@ -251,7 +253,11 @@ def build_router(db: Database, labels: LabelStore, ai: AiService) -> APIRouter:
     ) -> WineDetail:
         with db.connect() as conn:
             wine_id = create_wine(conn, wine, user)
-            request_profile(conn, tasks, wine_id, lang)
+            if wine.profile:
+                p = wine.profile
+                save_profile(conn, wine_id, ProfileOutcome("ok", p.profile, p.drink_from, p.drink_until))
+            else:
+                request_profile(conn, tasks, wine_id, lang)
             drafts: dict[LabelSide, str | None] = {
                 "front": wine.draft_label,
                 "back": wine.draft_back_label,

@@ -107,5 +107,7 @@
   "capture.backHint": "Steht auf der Rückseite mehr? Dann zuerst das Rückenetikett fotografieren, danach liest die KI beide zusammen.",
   "capture.readNow": "Jetzt auslesen",
   "profile.price": "Richtpreis",
-  "profile.estimate": "Schätzung der KI"
+  "profile.estimate": "Schätzung der KI",
+  "capture.analysing": "Lese Etikett und erstelle Profil …",
+  "capture.analysingHint": "Das kann bis zu einer Minute dauern."
 }

@@ -71,10 +71,18 @@ export type LabelSide = "front" | "back";
 
 export type AiStatus = "ok" | "limit" | "failed" | "unavailable";
 
-/** The AI's reading of a bottle's label photos (drafts until the wine is saved). */
+/** A Profile with its Drinking window, e.g. written during capture. */
+export interface ProfileDraft {
+  profile: Profile;
+  drink_from: number | null;
+  drink_until: number | null;
+}
+
+/** The AI's reading of a bottle's label photos (drafts until the wine is saved), with profile. */
 export interface LabelReading {
   status: AiStatus;
   fields: Partial<WineFields>;
+  profile: ProfileDraft | null;
   detail: string;
 }
 
@@ -118,6 +126,7 @@ export const api = {
     bottles: BottlesIn,
     drafts: { front: string | null; back: string | null },
     lang: string,
+    profile: ProfileDraft | null = null,
   ) =>
     request<WineDetail>(`api/wines?lang=${lang}`, {
       method: "POST",
@@ -126,6 +135,7 @@ export const api = {
         bottles,
         draft_label: drafts.front,
         draft_back_label: drafts.back,
+        profile,
       }),
     }),
   updateWine: (id: number, wine: WineFields) =>

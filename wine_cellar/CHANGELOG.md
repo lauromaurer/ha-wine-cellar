@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0b4 (beta)
+
+- Capture: one AI call reads front and back label and writes the profile; the form shows
+  everything (fields, profile, drinking window, typical price) before saving
+- Fix: profiles timed out after 60 s; the app now waits up to 3 minutes for the AI
+- The log shows how long each AI call took; less noise from HTTP requests
+
 ## 0.2.0b3 (beta)
 
 - Fix: wine profiles failed on Home Assistant (number fields in the AI answer schema);

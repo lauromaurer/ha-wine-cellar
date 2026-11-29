@@ -45,6 +45,14 @@ class Profile(BaseModel):
     price_chf: PriceRange | None = None
 
 
+class ProfileDraft(BaseModel):
+    """A profile with its Drinking window, e.g. read during capture and saved with the wine."""
+
+    profile: Profile
+    drink_from: int | None = None
+    drink_until: int | None = None
+
+
 @dataclass
 class ProfileOutcome:
     status: AiStatus
@@ -69,7 +77,8 @@ def _year(description: str) -> dict[str, Any]:
     return _text(f"{description}. A four-digit year")
 
 
-PROFILE_STRUCTURE: dict[str, Any] = {
+# What a profile consists of; also asked for during capture (see analysis.py).
+TASTE_STRUCTURE: dict[str, Any] = {
     "body": _scale("Body, 1 = very light, 5 = very full"),
     "acidity": _scale("Acidity, 1 = low, 5 = very high"),
     "tannin": _scale("Tannin, 1 = none, 5 = very firm (white wines usually 1)"),
@@ -84,6 +93,10 @@ PROFILE_STRUCTURE: dict[str, Any] = {
     "drink_until": _year("Last year in which the wine is still at its best"),
     "price_low_chf": _text("Rough typical retail price per bottle in Switzerland, lower end, whole CHF"),
     "price_high_chf": _text("Upper end of that price range, whole CHF"),
+}
+
+# Without photos, the profile call also fills these wine fields when they are empty.
+PROFILE_STRUCTURE: dict[str, Any] = TASTE_STRUCTURE | {
     "grapes": _text("Grape varieties, comma separated"),
     "region": _text("Wine region"),
     "country": _text("Country"),
@@ -190,3 +203,11 @@ def tidy_profile(data: dict[str, Any]) -> ProfileOutcome:
     if profile == Profile() and drink_from is None and drink_until is None:
         return ProfileOutcome(status="failed", wine_fields=wine_fields)
     return ProfileOutcome("ok", profile, drink_from, drink_until, wine_fields)
+
+
+def as_draft(outcome: ProfileOutcome) -> ProfileDraft | None:
+    if outcome.profile is None:
+        return None
+    return ProfileDraft(
+        profile=outcome.profile, drink_from=outcome.drink_from, drink_until=outcome.drink_until
+    )

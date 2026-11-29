@@ -13,6 +13,7 @@ from app.main import Settings, create_app
 
 # App messages (e.g. failed AI calls) go to stdout, which HA shows in the app's Log tab.
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per request is too noisy
 
 OPTIONS_FILE = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))
 
