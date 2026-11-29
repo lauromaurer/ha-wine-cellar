@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend tests + types
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wine_cellar/backend
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.14" # same Python as the app image
+      - run: uv sync --locked
+      - run: uv run pytest
+      - run: uv run mypy
+      - name: requirements.txt matches uv.lock
+        run: |
+          uv export --no-dev --no-emit-project --format requirements-txt -q > /tmp/req.txt
+          diff requirements.txt /tmp/req.txt
+
+  frontend:
+    name: Frontend types + build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: wine_cellar/frontend
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+
+  lint:
+    name: Home Assistant app lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: frenck/action-addon-linter@v2.21
+        with:
+          path: "./wine_cellar"

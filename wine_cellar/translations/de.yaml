@@ -1,0 +1,6 @@
+configuration:
+  ai_task_entity:
+    name: KI-Task-Entität
+    description: >-
+      KI-Task-Entität von Home Assistant für Etiketten und Weinempfehlungen,
+      z. B. ai_task.claude_ai_task. Leer lassen, um die bevorzugte Entität von Home Assistant zu nutzen.

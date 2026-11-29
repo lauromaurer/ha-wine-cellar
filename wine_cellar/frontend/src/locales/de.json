@@ -1,0 +1,18 @@
+{
+  "app.title": "Weinkeller",
+  "app.tagline": "Dein Keller, bald hier. Das Grundgerüst steht.",
+  "app.version": "Version {version}",
+  "lang.label": "Sprache",
+  "check.title": "Systemcheck",
+  "check.intro": "Prüft die Verbindung zu Home Assistant und ob die KI strukturierte Antworten und Bilder versteht. Kostet zwei kleine KI-Aufrufe.",
+  "check.run": "Systemcheck starten",
+  "check.running": "Prüfe …",
+  "check.error": "Der Systemcheck konnte nicht ausgeführt werden.",
+  "check.item.home_assistant": "Home Assistant erreichbar",
+  "check.item.ai_entity": "KI-Entität vorhanden",
+  "check.item.structured_output": "Strukturierte KI-Antwort",
+  "check.item.attachment": "KI liest ein Bild",
+  "check.status.ok": "OK",
+  "check.status.fail": "Fehler",
+  "check.status.skipped": "Übersprungen"
+}

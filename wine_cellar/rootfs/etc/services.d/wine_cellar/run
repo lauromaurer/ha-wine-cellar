@@ -1,0 +1,8 @@
+#!/usr/bin/with-contenv bashio
+# ==============================================================================
+# Start the Wine Cellar web server (s6-overlay service).
+# with-contenv makes SUPERVISOR_TOKEN available to the Python process.
+# ==============================================================================
+bashio::log.info "Starting Weinkeller / Wine Cellar ${APP_VERSION} ..."
+cd /opt/wine_cellar/backend || bashio::exit.nok "Backend folder missing"
+exec python3 -m uvicorn app.server:app --host 0.0.0.0 --port 8099 --no-access-log

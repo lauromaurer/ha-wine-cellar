@@ -1,0 +1,28 @@
+# Weinkeller / Wine Cellar for Home Assistant
+
+A Home Assistant app (formerly "add-on") to manage a home wine cellar:
+inventory, a 2D view of the real racks, and AI wine pairing from your own bottles.
+
+> Status: **module 0, skeleton**. The app installs and shows a page and a system check. No wine features yet.
+
+## Install
+
+1. In Home Assistant go to **Settings → Apps → App store → ⋮ → Repositories**.
+2. Add `https://github.com/lauromaurer/ha-wine-cellar`.
+3. Install **Weinkeller / Wine Cellar**, start it, and open it from the sidebar.
+
+## Development
+
+| Part | Stack | Run locally |
+| --- | --- | --- |
+| Backend | Python 3.14, FastAPI | `cd wine_cellar/backend && uv run uvicorn app.server:app --port 8099` |
+| Frontend | Svelte 5, Vite | `cd wine_cellar/frontend && npm install && npm run dev` |
+
+Tests: `uv run pytest` and `uv run mypy` in `backend/`, `npm run check` in `frontend/`.
+After changing backend dependencies, refresh the pinned list used by the image:
+`uv export --no-dev --no-emit-project --format requirements-txt > requirements.txt`.
+
+Images are built by GitHub Actions on every push to `main` and published to
+`ghcr.io/lauromaurer/wine-cellar`. Bump `version` in `wine_cellar/config.yaml` to release.
+
+See [CONCEPT.md](CONCEPT.md) for the plan.

@@ -1,0 +1,18 @@
+{
+  "app.title": "Wine Cellar",
+  "app.tagline": "Your cellar, coming soon. The skeleton is in place.",
+  "app.version": "Version {version}",
+  "lang.label": "Language",
+  "check.title": "System check",
+  "check.intro": "Checks the connection to Home Assistant and whether the AI handles structured answers and images. Costs two small AI calls.",
+  "check.run": "Run system check",
+  "check.running": "Checking …",
+  "check.error": "The system check could not be run.",
+  "check.item.home_assistant": "Home Assistant reachable",
+  "check.item.ai_entity": "AI entity available",
+  "check.item.structured_output": "Structured AI answer",
+  "check.item.attachment": "AI reads an image",
+  "check.status.ok": "OK",
+  "check.status.fail": "Failed",
+  "check.status.skipped": "Skipped"
+}
