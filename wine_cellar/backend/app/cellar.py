@@ -153,25 +153,40 @@ def create_rack(conn: sqlite3.Connection, rack: RackCreate) -> Rack:
     return created
 
 
-def update_rack(conn: sqlite3.Connection, rack_id: int, change: RackUpdate) -> Rack:
-    """Rename or resize; shrinking must not leave a Bottle outside the Rack or a Row overfull."""
+# Parts of update_rack's WHERE clause, with the named parameters of _rack_params.
+_BOTTLE_BELOW_ROW = "SELECT 1 FROM bottle WHERE rack_id = :id AND rack_row > :rows"
+_ROW_FULLER_THAN = (
+    "SELECT 1 FROM bottle WHERE rack_id = :id GROUP BY rack_row HAVING COUNT(*) > :per_row"
+)
+
+
+def _rack_params(rack_id: int, change: RackUpdate) -> dict[str, object]:
+    return {"id": rack_id, **change.model_dump()}
+
+
+def _why_rack_unchanged(conn: sqlite3.Connection, rack_id: int, change: RackUpdate) -> None:
+    """After update_rack's UPDATE changed nothing: raise the refusal that explains why."""
     if get_rack(conn, rack_id) is None:
         raise LayoutRefused("rack_not_found", 404)
-    lowest = conn.execute(
-        "SELECT MAX(rack_row) FROM bottle WHERE rack_id = ?", (rack_id,)
-    ).fetchone()[0]
-    if lowest is not None and lowest > change.rows:
+    if conn.execute(_BOTTLE_BELOW_ROW, _rack_params(rack_id, change)).fetchone():
         raise LayoutRefused("rack_rows_in_use")
-    fullest = conn.execute(
-        "SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM bottle WHERE rack_id = ? GROUP BY rack_row)",
-        (rack_id,),
-    ).fetchone()[0]
-    if fullest is not None and fullest > change.per_row:
-        raise LayoutRefused("rack_rows_overfull")
-    conn.execute(
-        "UPDATE rack SET name = ?, rows = ?, per_row = ? WHERE id = ?",
-        (change.name, change.rows, change.per_row, rack_id),
+    raise LayoutRefused("rack_rows_overfull")
+
+
+def update_rack(conn: sqlite3.Connection, rack_id: int, change: RackUpdate) -> Rack:
+    """Rename or resize; shrinking must not leave a Bottle outside the Rack or a Row overfull.
+
+    The checks sit in the UPDATE's WHERE clause, so a Bottle placed meanwhile counts too.
+    """
+    cursor = conn.execute(
+        f"""UPDATE rack SET name = :name, rows = :rows, per_row = :per_row
+           WHERE id = :id
+             AND NOT EXISTS ({_BOTTLE_BELOW_ROW})
+             AND NOT EXISTS ({_ROW_FULLER_THAN})""",
+        _rack_params(rack_id, change),
     )
+    if cursor.rowcount == 0:
+        _why_rack_unchanged(conn, rack_id, change)
     updated = get_rack(conn, rack_id)
     assert updated is not None
     return updated
@@ -255,38 +270,46 @@ def _cellar_bottle_wine(conn: sqlite3.Connection, bottle_id: int) -> int:
 def place_bottle(conn: sqlite3.Connection, bottle_id: int, where: LocationIn) -> None:
     """Put a Bottle in the cellar into a Row or Box, or take it out of its place.
 
-    Each UPDATE checks the capacity in its own WHERE clause, so the check and the move
-    happen in one statement: two devices cannot both put the last Bottle into one Row.
+    Each UPDATE reads the Rack or Box and checks it in its own WHERE clause, so the check
+    and the move happen in one statement: two devices cannot both put the last Bottle into
+    one Row, and a Rack shrunk meanwhile is seen.
     """
     wine_id = _cellar_bottle_wine(conn, bottle_id)
     if where.rack_id is not None and where.row is not None:
-        rack = get_rack(conn, where.rack_id)
-        if rack is None:
-            raise LayoutRefused("rack_not_found", 404)
-        if where.row > rack.rows:
-            raise LayoutRefused("row_outside_rack", 422)
-        cursor = conn.execute(
-            """UPDATE bottle SET rack_id = ?1, rack_row = ?2, box_id = NULL
-               WHERE id = ?3 AND state = 'cellar'
-                 AND (SELECT COUNT(*) FROM bottle
-                      WHERE rack_id = ?1 AND rack_row = ?2 AND id != ?3) < ?4""",
-            (rack.id, where.row, bottle_id, rack.per_row),
-        )
+        try:
+            cursor = conn.execute(
+                """UPDATE bottle SET rack_id = ?1, rack_row = ?2, box_id = NULL
+                   WHERE id = ?3 AND state = 'cellar'
+                     AND ?2 <= (SELECT rows FROM rack WHERE id = ?1)
+                     AND (SELECT COUNT(*) FROM bottle
+                          WHERE rack_id = ?1 AND rack_row = ?2 AND id != ?3)
+                         < (SELECT per_row FROM rack WHERE id = ?1)""",
+                (where.rack_id, where.row, bottle_id),
+            )
+        except sqlite3.IntegrityError as err:  # the 008 trigger: the Row is not in the Rack
+            raise LayoutRefused("row_outside_rack", 422) from err
         if cursor.rowcount == 0:
+            rack = get_rack(conn, where.rack_id)
+            if rack is None:
+                raise LayoutRefused("rack_not_found", 404)
+            if where.row > rack.rows:
+                raise LayoutRefused("row_outside_rack", 422)
             raise LayoutRefused("row_full")
     elif where.box_id is not None:
-        box = get_box(conn, where.box_id)
-        if box is None:
-            raise LayoutRefused("box_not_found", 404)
-        if wine_id != box.wine_id:
-            raise LayoutRefused("box_other_wine")
         cursor = conn.execute(
             """UPDATE bottle SET rack_id = NULL, rack_row = NULL, box_id = ?1
                WHERE id = ?2 AND state = 'cellar'
-                 AND (SELECT COUNT(*) FROM bottle WHERE box_id = ?1 AND id != ?2) < ?3""",
-            (box.id, bottle_id, box.capacity),
+                 AND wine_id = (SELECT wine_id FROM box WHERE id = ?1)
+                 AND (SELECT COUNT(*) FROM bottle WHERE box_id = ?1 AND id != ?2)
+                     < (SELECT capacity FROM box WHERE id = ?1)""",
+            (where.box_id, bottle_id),
         )
         if cursor.rowcount == 0:
+            box = get_box(conn, where.box_id)
+            if box is None:
+                raise LayoutRefused("box_not_found", 404)
+            if wine_id != box.wine_id:
+                raise LayoutRefused("box_other_wine")
             raise LayoutRefused("box_full")
     else:
         conn.execute(

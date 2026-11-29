@@ -1,8 +1,10 @@
 """Seam: where Bottles lie (Rack + Row, Box or not placed), through the HTTP API, real SQLite."""
 
+import sqlite3
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import Settings, create_app
@@ -209,3 +211,64 @@ def test_opening_a_wine_from_its_detail_frees_the_place_of_the_opened_bottle(tmp
     assert row_ids(client, 0, 2) == []
     refused = client.put(f"/api/bottles/{bottle}/location", json={"rack_id": rack_id, "row": 2})
     assert (refused.status_code, refused.json()["detail"]) == (409, "bottle_not_in_cellar")
+
+
+def other_device_just_before(
+    monkeypatch: pytest.MonkeyPatch, db_path: Path, statement: str, sql: str, params: tuple[Any, ...]
+) -> None:
+    """Stand in for a second device: commit `sql` right before the app runs `statement`.
+
+    Every app connection gets a trace callback; the first statement that starts with
+    `statement` makes a second connection commit its change first.
+    """
+    real_connect = sqlite3.connect
+    done = False
+
+    def connect(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        conn: sqlite3.Connection = real_connect(*args, **kwargs)
+
+        def trace(executed: str) -> None:
+            nonlocal done
+            if not done and executed.lstrip().startswith(statement):
+                done = True
+                other = real_connect(db_path)
+                other.execute(sql, params)
+                other.commit()
+                other.close()
+
+        conn.set_trace_callback(trace)
+        return conn
+
+    monkeypatch.setattr(sqlite3, "connect", connect)
+
+
+def test_a_rack_shrunk_while_placing_refuses_the_row_instead_of_failing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = client_for(tmp_path)
+    [bottle] = wine(client, "Vietti", 1)
+    rack_id = rack(client, rows=13)
+    shrink = "UPDATE rack SET rows = 5 WHERE id = ?"
+    other_device_just_before(monkeypatch, tmp_path / "cellar.db", "UPDATE bottle", shrink, (rack_id,))
+
+    response = client.put(f"/api/bottles/{bottle}/location", json={"rack_id": rack_id, "row": 10})
+
+    assert (response.status_code, response.json()["detail"]) == (422, "row_outside_rack")
+    assert [b["id"] for b in client.get("/api/cellar").json()["unplaced"]] == [bottle]
+
+
+def test_a_bottle_placed_while_the_rack_shrinks_keeps_the_rack_from_shrinking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = client_for(tmp_path)
+    [bottle] = wine(client, "Vietti", 1)
+    rack_id = rack(client, rows=13)
+    put = "UPDATE bottle SET rack_id = ?, rack_row = 10 WHERE id = ?"
+    other_device_just_before(monkeypatch, tmp_path / "cellar.db", "UPDATE rack", put, (rack_id, bottle))
+
+    response = client.put(
+        f"/api/racks/{rack_id}", json={"name": "A", "rows": 5, "per_row": 8}, headers=AS_ADMIN
+    )
+
+    assert (response.status_code, response.json()["detail"]) == (409, "rack_rows_in_use")
+    assert row_ids(client, 0, 10) == [bottle]
