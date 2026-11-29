@@ -1,0 +1,184 @@
+"""Wines and their Bottles: API models, SQL and HTTP routes. Terms: see GLOSSARY.md."""
+
+import json
+import sqlite3
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Header, HTTPException, Response
+from pydantic import BaseModel, Field, StringConstraints
+
+from app.db import Database
+
+WineType = Literal["red", "white", "rose", "sparkling", "sweet"]
+Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+
+
+class WineFields(BaseModel):
+    producer: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    name: Text = ""
+    vintage: int | None = Field(default=None, ge=1800, le=2100)
+    type: WineType
+    country: Text = ""
+    region: Text = ""
+    grapes: list[Text] = Field(default_factory=list, max_length=20)
+    price: float | None = Field(default=None, ge=0)
+    notes: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+
+
+class BottlesIn(BaseModel):
+    count: int = Field(ge=1, le=100)
+    size_ml: int = Field(default=750, ge=100, le=15000)
+
+
+class WineCreate(WineFields):
+    bottles: BottlesIn
+
+
+class Wine(WineFields):
+    id: int
+    bottle_count: int
+    created_at: str
+
+
+class Bottle(BaseModel):
+    id: int
+    size_ml: int
+    added_at: str
+    added_by: str
+
+
+class WineDetail(Wine):
+    bottles: list[Bottle]
+
+
+_WINE_COLUMNS = "producer, name, vintage, type, country, region, grapes, price, notes"
+
+_SELECT_WINES = """
+    SELECT w.*, COUNT(b.id) AS bottle_count
+    FROM wine w LEFT JOIN bottle b ON b.wine_id = w.id
+"""
+
+
+def _wine_values(fields: WineFields) -> tuple[Any, ...]:
+    return (
+        fields.producer,
+        fields.name,
+        fields.vintage,
+        fields.type,
+        fields.country,
+        fields.region,
+        json.dumps(fields.grapes, ensure_ascii=False),
+        fields.price,
+        fields.notes,
+    )
+
+
+def _to_wine(row: sqlite3.Row) -> Wine:
+    data = dict(row)
+    data["grapes"] = json.loads(data["grapes"])
+    return Wine.model_validate(data)
+
+
+def list_wines(conn: sqlite3.Connection, q: str = "", wine_type: str | None = None) -> list[Wine]:
+    where, params = [], []
+    if q.strip():
+        where.append(
+            "(fold(w.producer) LIKE ?1 OR fold(w.name) LIKE ?1"
+            " OR fold(w.region) LIKE ?1 OR fold(w.country) LIKE ?1)"
+        )
+        params.append(f"%{q.strip().casefold()}%")
+    if wine_type:
+        where.append(f"w.type = ?{len(params) + 1}")
+        params.append(wine_type)
+    sql = _SELECT_WINES
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " GROUP BY w.id ORDER BY w.producer COLLATE NOCASE, w.name COLLATE NOCASE, w.vintage"
+    return [_to_wine(r) for r in conn.execute(sql, params)]
+
+
+def get_wine(conn: sqlite3.Connection, wine_id: int) -> WineDetail | None:
+    row = conn.execute(_SELECT_WINES + " WHERE w.id = ? GROUP BY w.id", (wine_id,)).fetchone()
+    if row is None:
+        return None
+    bottles = [
+        Bottle.model_validate(dict(b))
+        for b in conn.execute(
+            "SELECT id, size_ml, added_at, added_by FROM bottle WHERE wine_id = ? ORDER BY id",
+            (wine_id,),
+        )
+    ]
+    return WineDetail(**_to_wine(row).model_dump(), bottles=bottles)
+
+
+def create_wine(conn: sqlite3.Connection, wine: WineCreate, user: str) -> int:
+    cursor = conn.execute(
+        f"INSERT INTO wine ({_WINE_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        _wine_values(wine),
+    )
+    wine_id = cursor.lastrowid
+    assert wine_id is not None
+    conn.executemany(
+        "INSERT INTO bottle (wine_id, size_ml, added_by) VALUES (?, ?, ?)",
+        [(wine_id, wine.bottles.size_ml, user)] * wine.bottles.count,
+    )
+    return wine_id
+
+
+def update_wine(conn: sqlite3.Connection, wine_id: int, fields: WineFields) -> bool:
+    assignments = ", ".join(f"{c.strip()} = ?" for c in _WINE_COLUMNS.split(","))
+    cursor = conn.execute(
+        f"UPDATE wine SET {assignments} WHERE id = ?", (*_wine_values(fields), wine_id)
+    )
+    return cursor.rowcount > 0
+
+
+def delete_wine(conn: sqlite3.Connection, wine_id: int) -> bool:
+    return conn.execute("DELETE FROM wine WHERE id = ?", (wine_id,)).rowcount > 0
+
+
+# Home Assistant's Ingress adds this header with the logged-in user's name.
+UserHeader = Annotated[str, Header(alias="X-Remote-User-Display-Name")]
+
+
+def build_router(db: Database) -> APIRouter:
+    router = APIRouter(prefix="/api/wines")
+
+    @router.get("")
+    def list_route(q: str = "", type: WineType | None = None) -> list[Wine]:
+        with db.connect() as conn:
+            return list_wines(conn, q, type)
+
+    @router.post("", status_code=201)
+    def create_route(wine: WineCreate, user: UserHeader = "") -> WineDetail:
+        with db.connect() as conn:
+            wine_id = create_wine(conn, wine, user)
+            detail = get_wine(conn, wine_id)
+        assert detail is not None
+        return detail
+
+    @router.get("/{wine_id}")
+    def get_route(wine_id: int) -> WineDetail:
+        with db.connect() as conn:
+            detail = get_wine(conn, wine_id)
+        if detail is None:
+            raise HTTPException(404, "wine not found")
+        return detail
+
+    @router.put("/{wine_id}")
+    def update_route(wine_id: int, fields: WineFields) -> WineDetail:
+        with db.connect() as conn:
+            if not update_wine(conn, wine_id, fields):
+                raise HTTPException(404, "wine not found")
+            detail = get_wine(conn, wine_id)
+        assert detail is not None
+        return detail
+
+    @router.delete("/{wine_id}", status_code=204)
+    def delete_route(wine_id: int) -> Response:
+        with db.connect() as conn:
+            if not delete_wine(conn, wine_id):
+                raise HTTPException(404, "wine not found")
+        return Response(status_code=204)
+
+    return router

@@ -7,14 +7,17 @@ import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.db import Database
 from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
 from app.system_check import Check, run_system_check
+from app.wines import build_router as wines_router
 
 
 @dataclass(frozen=True)
 class Settings:
     version: str
     static_dir: Path
+    db_path: Path
     supervisor_token: str | None = None
     ha_url: str = SUPERVISOR_CORE_API
     ai_task_entity: str = ""
@@ -26,6 +29,8 @@ def create_app(
 ) -> FastAPI:
     """Build the app. Tests pass `ha_transport` to stand in for Home Assistant."""
     app = FastAPI(title="Wine Cellar", version=settings.version)
+    db = Database(settings.db_path)
+    app.include_router(wines_router(db))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

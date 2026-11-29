@@ -1,0 +1,94 @@
+<script lang="ts">
+  import { api, type Wine, type WineType } from "../lib/api";
+  import { t } from "../lib/i18n.svelte";
+  import TypeDot from "../lib/TypeDot.svelte";
+  import { WINE_TYPES } from "../lib/wine";
+
+  let wines = $state<Wine[]>([]);
+  let q = $state("");
+  let type = $state<WineType | null>(null);
+  let loaded = $state(false);
+  let failed = $state(false);
+
+  // Reload whenever search or filter change; a short delay avoids one request per keystroke.
+  $effect(() => {
+    const query = q;
+    const filter = type;
+    const timer = setTimeout(() => load(query, filter), query ? 200 : 0);
+    return () => clearTimeout(timer);
+  });
+
+  async function load(query: string, filter: WineType | null): Promise<void> {
+    try {
+      wines = await api.listWines(query, filter);
+      failed = false;
+    } catch {
+      failed = true;
+    } finally {
+      loaded = true;
+    }
+  }
+
+  const bottles = $derived(wines.reduce((sum, w) => sum + w.bottle_count, 0));
+  const filtering = $derived(q !== "" || type !== null);
+</script>
+
+<div class="toolbar">
+  <input type="search" placeholder={t("list.search")} bind:value={q} aria-label={t("list.search")} />
+  <div class="chips" role="group">
+    <button class="chip" aria-pressed={type === null} onclick={() => (type = null)}>{t("list.all")}</button>
+    {#each WINE_TYPES as wt (wt)}
+      <button class="chip" aria-pressed={type === wt} onclick={() => (type = type === wt ? null : wt)}>
+        <TypeDot type={wt} size={12} />{t(`type.${wt}`)}
+      </button>
+    {/each}
+  </div>
+</div>
+
+{#if failed}
+  <p class="error" role="alert">
+    {t("load.error")} <button class="link" onclick={() => load(q, type)}>{t("load.retry")}</button>
+  </p>
+{:else if loaded && wines.length === 0}
+  <div class="empty">
+    <p class="muted">{filtering ? t("list.emptyFiltered") : t("list.empty")}</p>
+    {#if !filtering}<a class="button primary" href="#/add">{t("list.addFirst")}</a>{/if}
+  </div>
+{:else if wines.length}
+  <p class="muted summary">{t("list.summary", { wines: wines.length, bottles })}</p>
+  <ul class="wines">
+    {#each wines as wine (wine.id)}
+      <li>
+        <a href="#/wine/{wine.id}">
+          <TypeDot type={wine.type} size={18} />
+          <span class="text">
+            <strong>{wine.producer}</strong>
+            <span>{[wine.name, wine.vintage].filter(Boolean).join(" ")}</span>
+            <small class="muted">{[wine.region, wine.country].filter(Boolean).join(", ")}</small>
+          </span>
+          <span class="count">{t("list.bottles", { count: wine.bottle_count })}</span>
+        </a>
+      </li>
+    {/each}
+  </ul>
+{/if}
+
+<style>
+  .toolbar { display: grid; gap: 12px; margin-bottom: 16px; }
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 40px; border-radius: 20px; padding: 0 14px; }
+  .chip[aria-pressed="true"] { border-color: var(--wine); background: var(--wine-soft); font-weight: 600; }
+  .summary { font-size: 0.9rem; margin: 0 0 8px; }
+  .wines { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .wines a {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px; min-height: 64px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    color: inherit; text-decoration: none;
+  }
+  .wines a:active { background: var(--wine-soft); }
+  .text { display: grid; flex: 1; min-width: 0; }
+  .text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .empty { text-align: center; padding: 48px 0; display: grid; gap: 16px; justify-items: center; }
+</style>

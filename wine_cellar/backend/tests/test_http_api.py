@@ -8,7 +8,7 @@ from app.main import Settings, create_app
 
 
 def make_client(tmp_path: Path) -> TestClient:
-    settings = Settings(version="1.2.3", static_dir=tmp_path)
+    settings = Settings(version="1.2.3", static_dir=tmp_path, db_path=tmp_path / "db" / "cellar.db")
     return TestClient(create_app(settings))
 
 

@@ -1,0 +1,31 @@
+// Hash routing (#/wine/5): works inside Home Assistant's Ingress iframe,
+// and the browser back button / iPad back swipe behaves as expected.
+
+export type Route =
+  | { name: "list" }
+  | { name: "add" }
+  | { name: "wine"; id: number }
+  | { name: "edit"; id: number }
+  | { name: "system" };
+
+function parse(hash: string): Route {
+  const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const id = Number(parts[1]);
+  if (parts[0] === "add") return { name: "add" };
+  if (parts[0] === "system") return { name: "system" };
+  if (parts[0] === "wine" && Number.isInteger(id)) {
+    return parts[2] === "edit" ? { name: "edit", id } : { name: "wine", id };
+  }
+  return { name: "list" };
+}
+
+export const router = $state({ route: parse(location.hash) });
+
+window.addEventListener("hashchange", () => {
+  router.route = parse(location.hash);
+  window.scrollTo(0, 0);
+});
+
+export function go(path: string): void {
+  location.hash = path;
+}

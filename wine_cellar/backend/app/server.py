@@ -30,6 +30,7 @@ def settings_from_env() -> Settings:
         supervisor_token=os.environ.get("SUPERVISOR_TOKEN") or None,
         ai_task_entity=str(options.get("ai_task_entity") or ""),
         media_dir=Path(os.environ.get("MEDIA_DIR", "/media")),
+        db_path=Path(os.environ.get("DB_PATH", "/data/wine_cellar.db")),
     )
 
 

@@ -58,6 +58,7 @@ def in_ha(tmp_path: Path, **overrides: Any) -> Settings:
         "static_dir": tmp_path / "static",
         "supervisor_token": "secret-token",
         "media_dir": tmp_path / "media",
+        "db_path": tmp_path / "cellar.db",
     }
     return Settings(**(values | overrides))
 
@@ -71,7 +72,9 @@ def run_check(settings: Settings, ha: FakeHomeAssistant | None = None) -> dict[s
 
 
 def test_outside_home_assistant_every_check_is_skipped(tmp_path: Path) -> None:
-    settings = Settings(version="0", static_dir=tmp_path, supervisor_token=None)
+    settings = Settings(
+        version="0", static_dir=tmp_path, db_path=tmp_path / "cellar.db", supervisor_token=None
+    )
 
     checks = run_check(settings)
 

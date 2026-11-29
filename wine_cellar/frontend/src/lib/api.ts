@@ -8,14 +8,76 @@ export interface Check {
   detail: string;
 }
 
-export async function getHealth(): Promise<{ status: string; version: string }> {
-  const response = await fetch("api/health");
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response.json();
+export type WineType = "red" | "white" | "rose" | "sparkling" | "sweet";
+
+/** The editable fields of a Wine (see GLOSSARY.md). */
+export interface WineFields {
+  producer: string;
+  name: string;
+  vintage: number | null;
+  type: WineType;
+  country: string;
+  region: string;
+  grapes: string[];
+  price: number | null;
+  notes: string;
 }
 
-export async function runSystemCheck(): Promise<Check[]> {
-  const response = await fetch("api/system-check", { method: "POST" });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return (await response.json()).checks;
+export interface Wine extends WineFields {
+  id: number;
+  bottle_count: number;
+  created_at: string;
 }
+
+export interface Bottle {
+  id: number;
+  size_ml: number;
+  added_at: string;
+  added_by: string;
+}
+
+export interface WineDetail extends Wine {
+  bottles: Bottle[];
+}
+
+export interface BottlesIn {
+  count: number;
+  size_ml: number;
+}
+
+export class ApiError extends Error {
+  constructor(public status: number) {
+    super(`HTTP ${status}`);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {
+    ...init,
+    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+  });
+  if (!response.ok) throw new ApiError(response.status);
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+export const api = {
+  health: () => request<{ status: string; version: string }>("api/health"),
+  systemCheck: async () =>
+    (await request<{ checks: Check[] }>("api/system-check", { method: "POST" })).checks,
+
+  listWines: (q = "", type: WineType | null = null) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (type) params.set("type", type);
+    return request<Wine[]>(`api/wines?${params}`);
+  },
+  getWine: (id: number) => request<WineDetail>(`api/wines/${id}`),
+  createWine: (wine: WineFields, bottles: BottlesIn) =>
+    request<WineDetail>("api/wines", {
+      method: "POST",
+      body: JSON.stringify({ ...wine, bottles }),
+    }),
+  updateWine: (id: number, wine: WineFields) =>
+    request<WineDetail>(`api/wines/${id}`, { method: "PUT", body: JSON.stringify(wine) }),
+  deleteWine: (id: number) => request<void>(`api/wines/${id}`, { method: "DELETE" }),
+};

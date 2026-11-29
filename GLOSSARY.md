@@ -1,0 +1,70 @@
+# Weinkeller / Wine Cellar
+
+A home wine cellar inside Home Assistant: what is in the cellar, where it lies, and which bottle fits tonight's dinner.
+Terms are given as **German / English**; the UI uses both, the code uses the English term.
+
+## Wine and bottles
+
+**Wein / Wine**:
+One wine as it appears on the label: producer, name and vintage. Two vintages of the same wine are two Wines.
+_Avoid_: Artikel, item, product, entry
+
+**Flasche / Bottle**:
+One physical bottle of a Wine in the cellar, with its own size. A Wine has zero or more Bottles.
+_Avoid_: Stück, unit, quantity, stock
+
+**Flaschengrösse / Bottle size**:
+The volume of one Bottle (e.g. 0.375 l, 0.75 l, 1.5 l). Belongs to the Bottle, not to the Wine.
+_Avoid_: Format, volume
+
+**Typ / Type**:
+The category a Wine is shown and filtered by: Rot, Weiss, Rosé, Schaumwein or Süsswein. Exactly one per Wine.
+_Avoid_: Farbe, colour, style, kind
+
+**Jahrgang / Vintage**:
+The harvest year on the label. Empty for non-vintage wines.
+_Avoid_: Year, Jahr
+
+**Etikett / Label**:
+The photo of a Wine's label, taken during Capture.
+_Avoid_: Bild, picture, image
+
+**Profil / Profile**:
+A short description of how a Wine tastes and what it goes with: body, acidity, tannin, sweetness, aromas, typical food and Drinking window. Written once by the AI, in German and English.
+_Avoid_: Tasting note, Beschreibung, description
+
+**Trinkfenster / Drinking window**:
+The years in which a Wine is at its best (from, until).
+_Avoid_: Reife, maturity, best before
+
+## Cellar layout
+
+**Regal / Rack**:
+A wooden rack with a grid of Holes, one Bottle per Hole.
+_Avoid_: Shelf, Gestell
+
+**Loch / Hole**:
+One place in a Rack that holds exactly one Bottle, addressed by row and column.
+_Avoid_: Slot, Fach, position
+
+**Kiste / Box**:
+A wooden case on the floor holding several Bottles of one Wine.
+_Avoid_: Case, Karton, crate
+
+## Activities
+
+**Erfassung / Capture**:
+Adding Bottles to the cellar: photo of the Label, AI reads it, user confirms, Bottles are saved.
+_Avoid_: Import, Eingabe, entry
+
+**Ereignis / Event**:
+A record that something happened to a Bottle (added, drunk), with when and by which household member.
+_Avoid_: Log, history entry, transaction
+
+**KI-Aufruf / AI call**:
+One request to the AI. Counts against the Daily AI limit.
+_Avoid_: Request, query, prompt
+
+**Tageslimit / Daily AI limit**:
+The maximum number of AI calls per day, set in the app options. When reached, the app keeps working without AI.
+_Avoid_: Quota, budget, cap
