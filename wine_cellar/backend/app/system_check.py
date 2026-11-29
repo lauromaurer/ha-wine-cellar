@@ -1,7 +1,7 @@
 """System check: can this app talk to Home Assistant and use its AI Task entity?
 
 Module 0 uses it to prove on the real Pi that `ai_task.generate_data`
-supports structured output and image attachments (CONCEPT.md §6b).
+supports structured output and image attachments.
 Every problem becomes a "fail" with a readable detail; nothing raises.
 """
 

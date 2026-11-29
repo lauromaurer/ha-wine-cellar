@@ -25,4 +25,6 @@ After changing backend dependencies, refresh the pinned list used by the image:
 Images are built by GitHub Actions on every push to `main` and published to
 `ghcr.io/lauromaurer/wine-cellar`. Bump `version` in `wine_cellar/config.yaml` to release.
 
-See [CONCEPT.md](CONCEPT.md) for the plan.
+## License
+
+[MIT](LICENSE)

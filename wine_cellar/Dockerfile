@@ -29,4 +29,5 @@ ENV APP_VERSION=${BUILD_VERSION} \
 LABEL \
     org.opencontainers.image.title="Home Assistant App: Weinkeller / Wine Cellar" \
     org.opencontainers.image.description="Wine cellar inventory with rack view and AI wine pairing" \
-    org.opencontainers.image.source="https://github.com/lauromaurer/ha-wine-cellar"
+    org.opencontainers.image.source="https://github.com/lauromaurer/ha-wine-cellar" \
+    org.opencontainers.image.licenses="MIT"
