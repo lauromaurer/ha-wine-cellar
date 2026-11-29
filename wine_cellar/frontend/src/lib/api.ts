@@ -58,6 +58,12 @@ export interface Bottle {
   size_ml: number;
   added_at: string;
   added_by: string;
+  /** Where it lies (ADR 0003): a Rack and Row, a Box, or all null = not placed. */
+  rack_id: number | null;
+  rack_name: string | null;
+  rack_row: number | null;
+  box_id: number | null;
+  box_name: string | null;
 }
 
 export interface WineDetail extends Wine {
@@ -77,6 +83,73 @@ export interface OpenedBottle {
   vintage: number | null;
   type: WineType;
   label_url: string | null;
+}
+
+/** A Rack (see GLOSSARY.md): numbered Rows from 1 at the top, each for `per_row` Bottles. */
+export interface Rack {
+  id: number;
+  name: string;
+  rows: number;
+  per_row: number;
+  sort: number;
+}
+
+/** A Box (see GLOSSARY.md): Bottles of exactly one Wine, up to its capacity. */
+export interface Box {
+  id: number;
+  name: string;
+  wine_id: number;
+  capacity: number;
+  sort: number;
+}
+
+/** A Bottle in the cellar with what the cellar view shows of its Wine. */
+export interface CellarBottle {
+  id: number;
+  wine_id: number;
+  size_ml: number;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  type: WineType;
+  label_url: string | null;
+  drink_from: number | null;
+  drink_until: number | null;
+}
+
+export interface RackView extends Rack {
+  /** One list per Row, Row 1 (top) first. */
+  bottles: CellarBottle[][];
+}
+
+export interface BoxView extends Box {
+  producer: string;
+  wine_name: string;
+  vintage: number | null;
+  type: WineType;
+  bottles: CellarBottle[];
+}
+
+export interface Cellar {
+  racks: RackView[];
+  boxes: BoxView[];
+  /** In the cellar, but without a place yet. */
+  unplaced: CellarBottle[];
+}
+
+/** Where to put a Bottle; an empty object takes it out of its place. */
+export type Place = { rack_id: number; row: number } | { box_id: number } | Record<string, never>;
+
+export interface RackChange {
+  name: string;
+  rows: number;
+  per_row: number;
+}
+
+export interface BoxChange {
+  name: string;
+  wine_id: number;
+  capacity: number;
 }
 
 export interface BottlesIn {
@@ -156,8 +229,21 @@ export interface AiSettingsChange {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number) {
+  /** `detail` is the app's reason, e.g. "row_full" (see locales: error.*). */
+  constructor(
+    public status: number,
+    public detail: string = "",
+  ) {
     super(`HTTP ${status}`);
+  }
+}
+
+async function errorDetail(response: Response): Promise<string> {
+  try {
+    const body = await response.json();
+    return typeof body?.detail === "string" ? body.detail : "";
+  } catch {
+    return "";
   }
 }
 
@@ -167,7 +253,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: init.headers ?? (json ? { "Content-Type": "application/json" } : undefined),
   });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) throw new ApiError(response.status, await errorDetail(response));
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
@@ -224,6 +310,27 @@ export const api = {
     request<OpenedBottle[]>(`api/bottles/${bottleId}/put-back`, { method: "POST" }),
   finishBottle: (bottleId: number) =>
     request<OpenedBottle[]>(`api/bottles/${bottleId}/finish`, { method: "POST" }),
+
+  openBottleById: (bottleId: number) =>
+    request<OpenedBottle[]>(`api/bottles/${bottleId}/open`, { method: "POST" }),
+
+  // Cellar: layout (admins only) and where bottles lie
+  getCellar: () => request<Cellar>("api/cellar"),
+  placeBottle: (bottleId: number, place: Place) =>
+    request<Cellar>(`api/bottles/${bottleId}/location`, { method: "PUT", body: JSON.stringify(place) }),
+  createRack: (rack: { rows: number; per_row: number; name?: string }) =>
+    request<Rack>("api/racks", { method: "POST", body: JSON.stringify(rack) }),
+  updateRack: (id: number, rack: RackChange) =>
+    request<Rack>(`api/racks/${id}`, { method: "PUT", body: JSON.stringify(rack) }),
+  deleteRack: (id: number) => request<void>(`api/racks/${id}`, { method: "DELETE" }),
+  orderRacks: (ids: number[]) =>
+    request<Cellar>("api/racks/order", { method: "PUT", body: JSON.stringify({ ids }) }),
+  createBox: (box: BoxChange) => request<Box>("api/boxes", { method: "POST", body: JSON.stringify(box) }),
+  updateBox: (id: number, box: BoxChange) =>
+    request<Box>(`api/boxes/${id}`, { method: "PUT", body: JSON.stringify(box) }),
+  deleteBox: (id: number) => request<void>(`api/boxes/${id}`, { method: "DELETE" }),
+  orderBoxes: (ids: number[]) =>
+    request<Cellar>("api/boxes/order", { method: "PUT", body: JSON.stringify({ ids }) }),
 
   // Quick capture
   createCapture: (front: string, back: string | null, bottles: BottlesIn, lang: string) =>

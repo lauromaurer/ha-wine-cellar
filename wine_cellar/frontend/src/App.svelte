@@ -6,6 +6,8 @@
   import AiSettings from "./routes/AiSettings.svelte";
   import CaptureList from "./routes/CaptureList.svelte";
   import CaptureReview from "./routes/CaptureReview.svelte";
+  import Cellar from "./routes/Cellar.svelte";
+  import CellarSetup from "./routes/CellarSetup.svelte";
   import OpenedList from "./routes/OpenedList.svelte";
   import QuickCapture from "./routes/QuickCapture.svelte";
   import SystemCheck from "./routes/SystemCheck.svelte";
@@ -22,7 +24,7 @@
 
   const route = $derived(router.route);
   /** Top-level pages (tabs) get the add button; sub-pages get a back button. */
-  const onTab = $derived(route.name === "list" || route.name === "opened");
+  const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened");
 
   // Keep the Opened badge current: bottles may be opened on another device.
   $effect(() => {
@@ -56,8 +58,9 @@
     </nav>
   </header>
 
-  <!-- Tabs: Keller (cellar view) joins once it exists; Statistik in module 4. -->
+  <!-- Tabs: Statistik joins in module 4. -->
   <nav class="tabs" aria-label={t("nav.tabs")}>
+    <a href="#/cellar" aria-current={router.tab === "cellar" ? "page" : undefined}>{t("nav.cellar")}</a>
     <a href="#/" aria-current={router.tab === "wines" ? "page" : undefined}>{t("nav.wines")}</a>
     <a href="#/opened" aria-current={router.tab === "opened" ? "page" : undefined}>
       {t("nav.opened")}
@@ -65,7 +68,11 @@
     </a>
   </nav>
 
-  {#if route.name === "list"}
+  {#if route.name === "cellar"}
+    <Cellar {isAdmin} />
+  {:else if route.name === "cellarSetup"}
+    <CellarSetup />
+  {:else if route.name === "list"}
     <WineList />
   {:else if route.name === "opened"}
     <OpenedList />

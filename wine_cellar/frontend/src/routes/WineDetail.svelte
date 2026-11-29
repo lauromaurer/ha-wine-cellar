@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { api, ApiError, type FillResult, type WineDetail } from "../lib/api";
+  import { api, ApiError, type Bottle, type FillResult, type WineDetail } from "../lib/api";
+  import { placeText } from "../lib/cellar";
   import { i18n, t } from "../lib/i18n.svelte";
   import { refreshOpened } from "../lib/opened.svelte";
   import { go } from "../lib/router.svelte";
   import BottlesPicker from "../lib/BottlesPicker.svelte";
   import LabelPhoto from "../lib/LabelPhoto.svelte";
+  import PlacePicker from "../lib/PlacePicker.svelte";
   import ProfileCard from "../lib/ProfileCard.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
   import { bottleSummary, DEFAULT_SIZE_ML, formatSize } from "../lib/wine";
@@ -52,6 +54,14 @@
       opening = false;
     }
   }
+  /** The Bottle whose place is being chosen (Platzieren / Verschieben). */
+  let placing = $state<Bottle | null>(null);
+
+  async function placed(): Promise<void> {
+    placing = null;
+    wine = await api.getWine(id);
+  }
+
   let reading = $state(false);
   let fillResult = $state<FillResult | null>(null);
 
@@ -152,6 +162,24 @@
       {#if wine.notes}<dt>{t("field.notes")}</dt><dd class="notes">{wine.notes}</dd>{/if}
     </dl>
 
+    {#if wine.bottles.length}
+      <ul class="places" aria-label={t("detail.places")}>
+        {#each wine.bottles as bottle (bottle.id)}
+          <li>
+            <span class:muted={bottle.rack_id === null && bottle.box_id === null}>
+              {formatSize(bottle.size_ml)} · {placeText(bottle)}
+            </span>
+            <button onclick={() => (placing = bottle)}>
+              {bottle.rack_id === null && bottle.box_id === null ? t("cellar.place") : t("cellar.move")}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+    {#if placing}
+      <PlacePicker bottle={placing} wineId={wine.id} onplaced={placed} onclose={() => (placing = null)} />
+    {/if}
+
     {#if wine.bottle_count}
       <button class="open primary" onclick={openBottle} disabled={opening}>{t("detail.open")}</button>
     {/if}
@@ -205,6 +233,11 @@
   .open { width: 100%; margin: -8px 0 16px; }
   .open-message { margin: -8px 0 16px; color: var(--muted); text-align: center; }
   .opened { color: var(--wine); font-weight: 600; text-decoration: none; }
+  .places { list-style: none; padding: 0; margin: -8px 0 16px; display: grid; gap: 6px; }
+  .places li {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 4px 4px 4px 12px; border-radius: 12px; background: var(--bg);
+  }
   .add-more { width: 100%; margin: -8px 0 16px; border-style: dashed; }
   .add-bottles { display: grid; gap: 10px; margin: -8px 0 16px; padding: 12px; border-radius: 12px; background: var(--bg); }
   .confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
