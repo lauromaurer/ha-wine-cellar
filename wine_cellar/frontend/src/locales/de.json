@@ -108,6 +108,5 @@
   "capture.readNow": "Jetzt auslesen",
   "profile.price": "Richtpreis",
   "profile.estimate": "Schätzung der KI",
-  "capture.analysing": "Lese Etikett und erstelle Profil …",
-  "capture.analysingHint": "Das kann bis zu einer Minute dauern."
+  "profile.hint": "Die KI beschreibt Geschmack, Trinkfenster und Richtpreis. Läuft im Hintergrund."
 }

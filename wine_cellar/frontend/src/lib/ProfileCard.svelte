@@ -43,6 +43,8 @@
   {:else}
     {#if wine.profile_status && wine.profile_status !== "ok"}
       <p class="muted">{t(`profile.status.${wine.profile_status}`)}</p>
+    {:else}
+      <p class="muted">{t("profile.hint")}</p>
     {/if}
     <button onclick={request}>✨ {t("profile.create")}</button>
   {/if}

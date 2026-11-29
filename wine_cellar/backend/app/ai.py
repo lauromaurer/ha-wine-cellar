@@ -104,6 +104,7 @@ class AiService:
         structure: dict[str, Any],
         attachments: list[dict[str, str]] | None = None,
     ) -> AiResult:
+        logger.info("AI call %r started", task_name)
         started = time.monotonic()
         result = await self._generate(task_name, instructions, structure, attachments)
         seconds = time.monotonic() - started

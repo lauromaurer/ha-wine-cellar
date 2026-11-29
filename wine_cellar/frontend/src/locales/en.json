@@ -108,6 +108,5 @@
   "capture.readNow": "Read now",
   "profile.price": "Typical price",
   "profile.estimate": "AI estimate",
-  "capture.analysing": "Reading the label and writing the profile …",
-  "capture.analysingHint": "This can take up to a minute."
+  "profile.hint": "The AI describes taste, drinking window and typical price. Runs in the background."
 }

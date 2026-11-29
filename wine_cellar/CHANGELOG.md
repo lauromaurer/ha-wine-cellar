@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0b5 (beta)
+
+- Capture is fast again: front and back photos, one AI call that reads the labels only
+- The profile is no longer written automatically; "Write profile" on the wine's page
+  writes it in the background (it can still take long or fail, see the app log)
+- The log shows when an AI call starts, not only when it ends
+
 ## 0.2.0b4 (beta)
 
 - Capture: one AI call reads front and back label and writes the profile; the form shows
