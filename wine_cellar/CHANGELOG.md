@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0b6 (beta)
+
+- Fix: AI answers with many fields failed with "Schema is too complex"; every field is now
+  required (empty = unknown). Profiles work again.
+- Capture: one AI call reads front and back label and writes the profile; the form shows it
+  before saving
+- New AI settings page (administrators only): Home Assistant AI Task or Anthropic with an own
+  API key, model choice (Claude Haiku 5.5 / Sonnet 5.5 / Opus 5.5), connection test, AI calls today
+- Security: inside Home Assistant the app only accepts requests from the Supervisor (Ingress)
+
 ## 0.2.0b5 (beta)
 
 - Capture is fast again: front and back photos, one AI call that reads the labels only
