@@ -1,6 +1,6 @@
 # https://contributors.home-assistant.io/apps/reference/configuration/
 name: "Weinkeller / Wine Cellar"
-version: "0.2.0b1"
+version: "0.2.0b2"
 slug: wine_cellar
 description: "Wine cellar inventory with rack view and AI wine pairing"
 url: "https://github.com/lauromaurer/ha-wine-cellar"

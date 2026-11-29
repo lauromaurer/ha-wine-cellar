@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0b2 (beta)
+
+- Back label: optional second photo, read together with the front label
+- Wine profile written by the AI after saving: taste summary, body/acidity/tannin/sweetness,
+  aromas, food pairings (German and English), drinking window with "ready to drink" badge
+- The profile also fills empty grapes, region and country from the AI's wine knowledge
+- "Write profile" button to retry later (e.g. after the daily AI limit)
+
 ## 0.2.0b1 (beta)
 
 - Cellar list with search and type filter (Rot, Weiss, Rosé, Schaumwein, Süsswein)
