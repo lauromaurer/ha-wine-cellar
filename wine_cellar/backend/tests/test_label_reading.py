@@ -6,7 +6,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from tests.fake_ha import FakeHomeAssistant, ha_client, in_ha
-from tests.test_labels_api import JPEG
+from tests.test_labels_api import JPEG, OTHER_JPEG
 from tests.test_wines_api import CHIANTI
 
 # What a model typically returns: right content, untidy shapes.
@@ -127,3 +127,44 @@ def test_reading_needs_a_label_photo(tmp_path: Path) -> None:
 
     assert client.post(f"/api/wines/{wine_id}/label/read").status_code == 409
     assert client.post("/api/wines/999/label/read").status_code == 404
+
+
+def attachment_files(call: dict[str, Any]) -> list[str]:
+    return [a["media_content_id"].rsplit("/", 1)[1] for a in call["attachments"]]
+
+
+def test_back_label_is_read_together_with_the_front(tmp_path: Path) -> None:
+    ha = FakeHomeAssistant(ai_answer=AI_READING)
+    client = ha_client(in_ha(tmp_path), ha)
+    front = read_draft(client)["draft"]
+
+    back = client.post(
+        f"/api/labels/read?lang=de&with={front}",
+        content=OTHER_JPEG,
+        headers={"Content-Type": "image/jpeg"},
+    ).json()
+
+    assert back["status"] == "ok"
+    assert attachment_files(ha.ai_calls()[-1]) == [front, back["draft"]]
+    wine = client.post(
+        "/api/wines", json=CHIANTI | {"draft_label": front, "draft_back_label": back["draft"]}
+    ).json()
+    assert client.get(f"/{wine['label_url']}").content == JPEG
+    assert client.get(f"/{wine['back_label_url']}").content == OTHER_JPEG
+
+
+def test_reading_a_saved_wine_sends_front_and_back(tmp_path: Path) -> None:
+    ha = FakeHomeAssistant(ai_answer=AI_READING)
+    client = ha_client(in_ha(tmp_path), ha)
+    wine_id = client.post("/api/wines", json=CHIANTI).json()["id"]
+    for side, data in (("front", JPEG), ("back", OTHER_JPEG)):
+        client.put(
+            f"/api/wines/{wine_id}/label?side={side}",
+            content=data,
+            headers={"Content-Type": "image/jpeg"},
+        )
+
+    client.post(f"/api/wines/{wine_id}/label/read")
+
+    (call,) = ha.ai_calls()
+    assert len(attachment_files(call)) == 2

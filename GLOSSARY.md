@@ -26,8 +26,12 @@ The harvest year on the label. Empty for non-vintage wines.
 _Avoid_: Year, Jahr
 
 **Etikett / Label**:
-The photo of a Wine's label, taken during Capture.
-_Avoid_: Bild, picture, image
+The photo of a Wine's front label, taken during Capture. Shown in the cellar list.
+_Avoid_: Bild, picture, image, Frontetikett
+
+**Rückenetikett / Back label**:
+An optional second photo of the label on the back of the bottle, often with grapes, region and producer details.
+_Avoid_: Rückseite, back side, second label
 
 **Profil / Profile**:
 A short description of how a Wine tastes and what it goes with: body, acidity, tannin, sweetness, aromas, typical food and Drinking window. Written once by the AI, in German and English.

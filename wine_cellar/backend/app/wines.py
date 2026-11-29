@@ -12,6 +12,8 @@ from app.db import Database
 from app.labels import InvalidLabel, LabelStore
 
 WineType = Literal["red", "white", "rose", "sparkling", "sweet"]
+LabelSide = Literal["front", "back"]
+_LABEL_COLUMN: dict[LabelSide, str] = {"front": "label_image", "back": "back_label_image"}
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
 
 
@@ -34,8 +36,9 @@ class BottlesIn(BaseModel):
 
 class WineCreate(WineFields):
     bottles: BottlesIn
-    # The capture photo uploaded before saving (from /api/labels/read), if any.
+    # Capture photos uploaded before saving (from /api/labels/read), if any.
     draft_label: str | None = Field(default=None, max_length=64)
+    draft_back_label: str | None = Field(default=None, max_length=64)
 
 
 class Wine(WineFields):
@@ -43,6 +46,7 @@ class Wine(WineFields):
     bottle_count: int
     created_at: str
     label_url: str | None  # relative URL of the label photo, None = no photo yet
+    back_label_url: str | None
 
 
 class Bottle(BaseModel):
@@ -81,9 +85,10 @@ def _wine_values(fields: WineFields) -> tuple[Any, ...]:
 def _to_wine(row: sqlite3.Row) -> Wine:
     data = dict(row)
     data["grapes"] = json.loads(data["grapes"])
-    label = data.pop("label_image")
     # The file name changes with every new photo, so ?v= makes browsers reload it.
-    data["label_url"] = f"api/wines/{data['id']}/label?v={label}" if label else None
+    front, back = data.pop("label_image"), data.pop("back_label_image")
+    data["label_url"] = f"api/wines/{data['id']}/label?v={front}" if front else None
+    data["back_label_url"] = f"api/wines/{data['id']}/label?side=back&v={back}" if back else None
     return Wine.model_validate(data)
 
 
@@ -164,14 +169,21 @@ def delete_wine(conn: sqlite3.Connection, wine_id: int) -> bool:
     return conn.execute("DELETE FROM wine WHERE id = ?", (wine_id,)).rowcount > 0
 
 
-def label_image(conn: sqlite3.Connection, wine_id: int) -> tuple[bool, str | None]:
-    """(wine exists, label file name or None)."""
-    row = conn.execute("SELECT label_image FROM wine WHERE id = ?", (wine_id,)).fetchone()
-    return (row is not None, row["label_image"] if row else None)
+def label_files(conn: sqlite3.Connection, wine_id: int) -> dict[LabelSide, str | None] | None:
+    """File names of a wine's label photos per side; None if the wine does not exist."""
+    row = conn.execute(
+        "SELECT label_image, back_label_image FROM wine WHERE id = ?", (wine_id,)
+    ).fetchone()
+    if row is None:
+        return None
+    return {side: row[column] for side, column in _LABEL_COLUMN.items()}
 
 
-def set_label_image(conn: sqlite3.Connection, wine_id: int, name: str | None) -> None:
-    conn.execute("UPDATE wine SET label_image = ? WHERE id = ?", (name, wine_id))
+def set_label_file(
+    conn: sqlite3.Connection, wine_id: int, side: LabelSide, name: str | None
+) -> None:
+    column = _LABEL_COLUMN[side]  # from a fixed map, never from user input
+    conn.execute(f"UPDATE wine SET {column} = ? WHERE id = ?", (name, wine_id))
 
 
 # Home Assistant's Ingress adds this header with the logged-in user's name.
@@ -190,8 +202,13 @@ def build_router(db: Database, labels: LabelStore) -> APIRouter:
     def create_route(wine: WineCreate, user: UserHeader = "") -> WineDetail:
         with db.connect() as conn:
             wine_id = create_wine(conn, wine, user)
-            if wine.draft_label and (label := labels.adopt(wine.draft_label, wine_id)):
-                set_label_image(conn, wine_id, label)
+            drafts: dict[LabelSide, str | None] = {
+                "front": wine.draft_label,
+                "back": wine.draft_back_label,
+            }
+            for side, draft in drafts.items():
+                if draft and (label := labels.adopt(draft, wine_id)):
+                    set_label_file(conn, wine_id, side, label)
             detail = get_wine(conn, wine_id)
         assert detail is not None
         return detail
@@ -216,36 +233,40 @@ def build_router(db: Database, labels: LabelStore) -> APIRouter:
     @router.delete("/{wine_id}", status_code=204)
     def delete_route(wine_id: int) -> Response:
         with db.connect() as conn:
-            _, label = label_image(conn, wine_id)
-            if not delete_wine(conn, wine_id):
+            files = label_files(conn, wine_id)
+            if files is None or not delete_wine(conn, wine_id):
                 raise HTTPException(404, "wine not found")
-        labels.delete(label)
+        for name in files.values():
+            labels.delete(name)
         return Response(status_code=204)
 
     @router.put("/{wine_id}/label")
-    async def put_label_route(wine_id: int, request: Request) -> WineDetail:
+    async def put_label_route(
+        wine_id: int, request: Request, side: LabelSide = "front"
+    ) -> WineDetail:
         """Body: the JPEG itself (the browser already shrank it)."""
         if request.headers.get("content-type") != "image/jpeg":
             raise HTTPException(415, "label must be sent as image/jpeg")
         with db.connect() as conn:
-            exists, old = label_image(conn, wine_id)
-        if not exists:
+            files = label_files(conn, wine_id)
+        if files is None:
             raise HTTPException(404, "wine not found")
         try:
             new = labels.save(wine_id, await request.body())
         except InvalidLabel as err:
             raise HTTPException(422, str(err)) from err
         with db.connect() as conn:
-            set_label_image(conn, wine_id, new)
+            set_label_file(conn, wine_id, side, new)
             detail = get_wine(conn, wine_id)
-        labels.delete(old)
+        labels.delete(files[side])
         assert detail is not None
         return detail
 
     @router.get("/{wine_id}/label")
-    def get_label_route(wine_id: int) -> FileResponse:
+    def get_label_route(wine_id: int, side: LabelSide = "front") -> FileResponse:
         with db.connect() as conn:
-            _, name = label_image(conn, wine_id)
+            files = label_files(conn, wine_id)
+        name = files[side] if files else None
         if name is None or not labels.path(name).is_file():
             raise HTTPException(404, "no label")
         return FileResponse(

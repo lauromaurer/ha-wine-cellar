@@ -122,13 +122,14 @@ class AiService:
         finally:
             await ha.aclose()
 
-    async def read_label(self, label_file: str, lang: str) -> AiResult:
-        """Read a label photo (a file in the labels folder) into tidy Wine fields."""
+    async def read_label(self, label_files: list[str], lang: str) -> AiResult:
+        """Read label photos (front, optionally back; files in the labels folder) into Wine fields."""
         language = "German" if lang == "de" else "English"
         result = await self.generate(
             task_name="wine cellar label reading",
             instructions=(
-                "The attached photo shows a wine label. Read what is printed on it. "
+                "The attached photos show the labels of one wine bottle (front, and maybe back). "
+                "Read what is printed on them. "
                 "Leave a field empty if it is not on the label and cannot be inferred with "
                 f"certainty. Write country and region names in {language}. "
                 "type must be one of: red, white, rose, sparkling, sweet."
@@ -136,9 +137,10 @@ class AiService:
             structure=LABEL_STRUCTURE,
             attachments=[
                 {
-                    "media_content_id": f"media-source://media_source/local/{LABELS_SUBDIR}/{label_file}",
+                    "media_content_id": f"media-source://media_source/local/{LABELS_SUBDIR}/{name}",
                     "media_content_type": "image/jpeg",
                 }
+                for name in label_files
             ],
         )
         if result.status == "ok":

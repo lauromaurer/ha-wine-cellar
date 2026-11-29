@@ -1,10 +1,16 @@
 <script lang="ts">
-  import { api, type WineDetail } from "./api";
+  import { api, type LabelSide, type WineDetail } from "./api";
   import { t } from "./i18n.svelte";
   import { toLabelJpeg } from "./image";
 
-  /** Shows a wine's label photo and lets the user add or replace it. */
-  let { wine, onchange }: { wine: WineDetail; onchange: (wine: WineDetail) => void } = $props();
+  /** Shows a wine's label photo (front or back) and lets the user add or replace it. */
+  let {
+    wine,
+    side = "front",
+    onchange,
+  }: { wine: WineDetail; side?: LabelSide; onchange: (wine: WineDetail) => void } = $props();
+
+  const url = $derived(side === "front" ? wine.label_url : wine.back_label_url);
 
   let input: HTMLInputElement;
   let uploading = $state(false);
@@ -17,7 +23,7 @@
     uploading = true;
     failed = false;
     try {
-      onchange(await api.uploadLabel(wine.id, await toLabelJpeg(file)));
+      onchange(await api.uploadLabel(wine.id, await toLabelJpeg(file), side));
     } catch {
       failed = true;
     } finally {
@@ -29,19 +35,19 @@
 <!-- No `capture` attribute: iOS then offers both camera and photo library. -->
 <input bind:this={input} type="file" accept="image/*" hidden onchange={upload} />
 
-{#if wine.label_url}
-  <figure>
-    <img src={wine.label_url} alt={t("label.alt", { wine: wine.producer })} />
+{#if url}
+  <figure class={side}>
+    <img src={url} alt={t(side === "front" ? "label.alt" : "label.altBack", { wine: wine.producer })} />
     <button class="replace" onclick={() => input.click()} disabled={uploading}>
       {uploading ? t("label.uploading") : t("label.replace")}
     </button>
   </figure>
 {:else}
-  <button class="add" onclick={() => input.click()} disabled={uploading}>
+  <button class="add {side}" onclick={() => input.click()} disabled={uploading}>
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" />
     </svg>
-    {uploading ? t("label.uploading") : t("label.add")}
+    {uploading ? t("label.uploading") : t(side === "front" ? "label.add" : "label.addBack")}
   </button>
 {/if}
 {#if failed}<p class="error" role="alert">{t("label.error")}</p>{/if}
@@ -59,4 +65,7 @@
   }
   .add svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
   .error { margin: -8px 0 16px; }
+  /* The back label is secondary: smaller photo, slim add button. */
+  figure.back img { max-height: 200px; }
+  .add.back { min-height: 52px; border-style: dashed; }
 </style>

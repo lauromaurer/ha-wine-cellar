@@ -29,6 +29,7 @@ export interface Wine extends WineFields {
   created_at: string;
   /** Relative URL of the label photo, null = no photo yet. */
   label_url: string | null;
+  back_label_url: string | null;
 }
 
 export interface Bottle {
@@ -46,6 +47,8 @@ export interface BottlesIn {
   count: number;
   size_ml: number;
 }
+
+export type LabelSide = "front" | "back";
 
 export type AiStatus = "ok" | "limit" | "failed" | "unavailable";
 
@@ -92,24 +95,34 @@ export const api = {
     return request<Wine[]>(`api/wines?${params}`);
   },
   getWine: (id: number) => request<WineDetail>(`api/wines/${id}`),
-  createWine: (wine: WineFields, bottles: BottlesIn, draftLabel: string | null = null) =>
+  createWine: (
+    wine: WineFields,
+    bottles: BottlesIn,
+    drafts: { front: string | null; back: string | null } = { front: null, back: null },
+  ) =>
     request<WineDetail>("api/wines", {
       method: "POST",
-      body: JSON.stringify({ ...wine, bottles, draft_label: draftLabel }),
+      body: JSON.stringify({
+        ...wine,
+        bottles,
+        draft_label: drafts.front,
+        draft_back_label: drafts.back,
+      }),
     }),
   updateWine: (id: number, wine: WineFields) =>
     request<WineDetail>(`api/wines/${id}`, { method: "PUT", body: JSON.stringify(wine) }),
   deleteWine: (id: number) => request<void>(`api/wines/${id}`, { method: "DELETE" }),
-  readLabel: (jpeg: Blob, lang: string) =>
-    request<LabelReading>(`api/labels/read?lang=${lang}`, {
+  /** `withDraft`: the front label's draft, read together with this (back) photo. */
+  readLabel: (jpeg: Blob, lang: string, withDraft: string | null = null) =>
+    request<LabelReading>(`api/labels/read?lang=${lang}${withDraft ? `&with=${withDraft}` : ""}`, {
       method: "POST",
       body: jpeg,
       headers: { "Content-Type": "image/jpeg" },
     }),
   fillFromLabel: (id: number, lang: string) =>
     request<FillResult>(`api/wines/${id}/label/read?lang=${lang}`, { method: "POST" }),
-  uploadLabel: (id: number, jpeg: Blob) =>
-    request<WineDetail>(`api/wines/${id}/label`, {
+  uploadLabel: (id: number, jpeg: Blob, side: LabelSide = "front") =>
+    request<WineDetail>(`api/wines/${id}/label?side=${side}`, {
       method: "PUT",
       body: jpeg,
       headers: { "Content-Type": "image/jpeg" },

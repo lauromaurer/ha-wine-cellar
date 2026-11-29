@@ -15,10 +15,10 @@
   let fillResult = $state<FillResult | null>(null);
 
   /** Offer label reading only if there is a photo and something left to fill. */
-  const canFill = $derived(
-    !!wine?.label_url &&
-      (!wine.name || wine.vintage === null || !wine.country || !wine.region || !wine.grapes.length),
-  );
+  const canFill = $derived.by(() => {
+    if (!wine || !(wine.label_url || wine.back_label_url)) return false;
+    return !wine.name || wine.vintage === null || !wine.country || !wine.region || !wine.grapes.length;
+  });
 
   async function fillFromLabel(): Promise<void> {
     if (!wine) return;
@@ -76,6 +76,9 @@
 {:else if wine}
   <article class="card">
     <LabelPhoto {wine} onchange={(updated) => ((wine = updated), (fillResult = null))} />
+    {#if wine.label_url || wine.back_label_url}
+      <LabelPhoto {wine} side="back" onchange={(updated) => ((wine = updated), (fillResult = null))} />
+    {/if}
     {#if canFill}
       <button class="fill" onclick={fillFromLabel} disabled={reading}>
         ✨ {reading ? t("capture.reading") : t("fill.button")}

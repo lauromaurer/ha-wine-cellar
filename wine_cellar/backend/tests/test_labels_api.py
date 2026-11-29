@@ -75,3 +75,23 @@ def test_deleting_a_wine_deletes_its_label(tmp_path: Path) -> None:
     client.delete(f"/api/wines/{wine_id}")
 
     assert list((tmp_path / "media").rglob("*.jpg")) == []
+
+
+def test_back_label_is_stored_next_to_the_front_label(tmp_path: Path) -> None:
+    client = client_for(tmp_path)
+    wine_id = client.post("/api/wines", json=CHIANTI).json()["id"]
+    upload(client, wine_id, JPEG)
+
+    response = client.put(
+        f"/api/wines/{wine_id}/label?side=back",
+        content=OTHER_JPEG,
+        headers={"Content-Type": "image/jpeg"},
+    )
+
+    assert response.status_code == 200
+    wine = client.get(f"/api/wines/{wine_id}").json()
+    assert client.get(f"/{wine['label_url']}").content == JPEG
+    assert client.get(f"/{wine['back_label_url']}").content == OTHER_JPEG
+
+    client.delete(f"/api/wines/{wine_id}")
+    assert list((tmp_path / "media").rglob("*.jpg")) == []

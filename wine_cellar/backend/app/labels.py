@@ -39,9 +39,13 @@ class LabelStore:
         self._remove_old_drafts()
         return self._write(f"draft-{secrets.token_hex(8)}.jpg", data)
 
+    def is_draft(self, name: str) -> bool:
+        """True for an existing draft; the name pattern also rules out paths like ../x."""
+        return bool(DRAFT_PATTERN.fullmatch(name)) and (self.dir / name).is_file()
+
     def adopt(self, draft: str, wine_id: int) -> str | None:
         """Turn a draft into the label of a saved wine; None if the draft is unknown."""
-        if not DRAFT_PATTERN.fullmatch(draft) or not (self.dir / draft).is_file():
+        if not self.is_draft(draft):
             return None
         name = f"{wine_id}-{secrets.token_hex(4)}.jpg"
         (self.dir / draft).rename(self.dir / name)

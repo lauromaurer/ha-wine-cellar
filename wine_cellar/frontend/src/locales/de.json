@@ -82,5 +82,8 @@
   "check.item.attachment": "KI liest ein Bild",
   "check.status.ok": "OK",
   "check.status.fail": "Fehler",
-  "check.status.skipped": "Übersprungen"
+  "check.status.skipped": "Übersprungen",
+  "capture.backLabel": "Rückenetikett fotografieren",
+  "label.addBack": "Rückenetikett hinzufügen",
+  "label.altBack": "Rückenetikett von {wine}"
 }

@@ -26,8 +26,12 @@
   // The component is re-created per wine ({#key} in App), so the initial wineId is enough.
   let step = $state<"photo" | "reading" | "form">(untrack(() => wineId) === undefined ? "photo" : "form");
   let camera: HTMLInputElement;
+  let backCamera: HTMLInputElement;
   let photoUrl = $state<string | null>(null);
+  let backPhotoUrl = $state<string | null>(null);
   let draft = $state<string | null>(null);
+  let backDraft = $state<string | null>(null);
+  let readingBack = $state(false);
   let aiStatus = $state<AiStatus | "upload-failed" | null>(null);
 
   function openCamera(): void {
@@ -60,6 +64,36 @@
       aiStatus = "upload-failed";
     }
     step = "form";
+  }
+
+  /** Back label: read together with the front; fills only fields that are still empty. */
+  async function readBackPhoto(): Promise<void> {
+    const file = backCamera.files?.[0];
+    backCamera.value = "";
+    if (!file) return;
+    readingBack = true;
+    try {
+      const jpeg = await toLabelJpeg(file);
+      backPhotoUrl = URL.createObjectURL(jpeg);
+      const reading = await api.readLabel(jpeg, i18n.lang, draft);
+      backDraft = reading.draft;
+      aiStatus = reading.status;
+      const f = reading.fields;
+      const keep = (current: string, found: string | undefined) => current.trim() || found || "";
+      form = {
+        ...form,
+        producer: keep(form.producer, f.producer),
+        name: keep(form.name, f.name),
+        vintage: keep(form.vintage, f.vintage?.toString()),
+        country: keep(form.country, f.country),
+        region: keep(form.region, f.region),
+        grapes: keep(form.grapes, f.grapes?.join(", ")),
+      };
+    } catch {
+      aiStatus = "upload-failed";
+    } finally {
+      readingBack = false;
+    }
   }
 
   $effect(() => {
@@ -97,7 +131,7 @@
         await api.updateWine(wineId, toFields());
         go(`/wine/${wineId}`);
       } else {
-        saved = await api.createWine(toFields(), { count, size_ml: sizeMl }, draft);
+        saved = await api.createWine(toFields(), { count, size_ml: sizeMl }, { front: draft, back: backDraft });
       }
     } catch {
       failed = true;
@@ -112,9 +146,11 @@
     count = 1;
     saved = null;
     draft = null;
+    backDraft = null;
     aiStatus = null;
-    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    for (const url of [photoUrl, backPhotoUrl]) if (url) URL.revokeObjectURL(url);
     photoUrl = null;
+    backPhotoUrl = null;
     step = "photo";
     window.scrollTo(0, 0);
     openCamera();
@@ -123,6 +159,7 @@
 
 <!-- capture="environment" opens the rear camera directly on phones. -->
 <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={readPhoto} />
+<input bind:this={backCamera} type="file" accept="image/*" capture="environment" hidden onchange={readBackPhoto} />
 
 {#if step === "photo"}
   <section class="card start">
@@ -150,7 +187,17 @@
   <form class="card" onsubmit={save}>
     <h2>{wineId === undefined ? t("form.addTitle") : t("form.editTitle")}</h2>
 
-    {#if photoUrl}<img class="preview" src={photoUrl} alt="" />{/if}
+    {#if photoUrl}
+      <div class="photos">
+        <img class="preview" src={photoUrl} alt="" />
+        {#if backPhotoUrl}<img class="preview" src={backPhotoUrl} alt="" />{/if}
+      </div>
+      {#if !backDraft}
+        <button type="button" class="back-label" onclick={() => backCamera.click()} disabled={readingBack}>
+          {readingBack ? t("capture.reading") : `+ ${t("capture.backLabel")}`}
+        </button>
+      {/if}
+    {/if}
     {#if aiStatus}
       <p class="notice" class:warn={aiStatus !== "ok"} role="status">{t(`capture.ai.${aiStatus}`)}</p>
     {/if}
@@ -242,6 +289,9 @@
   .start { display: grid; gap: 14px; text-align: center; }
   .shoot { min-height: 120px; font-size: 1.2rem; gap: 12px; }
   .shoot svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+  .photos { display: flex; gap: 8px; }
+  .photos .preview { flex: 1; min-width: 0; }
+  .back-label { border-style: dashed; }
   .preview { width: 100%; max-height: 260px; object-fit: contain; border-radius: 12px; background: var(--bg); }
   .notice { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--wine-soft); }
   .notice.warn { background: transparent; border: 1px solid var(--fail); color: var(--fail); }

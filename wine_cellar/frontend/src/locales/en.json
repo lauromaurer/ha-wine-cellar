@@ -82,5 +82,8 @@
   "check.item.attachment": "AI reads an image",
   "check.status.ok": "OK",
   "check.status.fail": "Failed",
-  "check.status.skipped": "Skipped"
+  "check.status.skipped": "Skipped",
+  "capture.backLabel": "Photograph the back label",
+  "label.addBack": "Add back label",
+  "label.altBack": "Back label of {wine}"
 }
