@@ -6,7 +6,7 @@
   import LabelPhoto from "../lib/LabelPhoto.svelte";
   import ProfileCard from "../lib/ProfileCard.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
-  import { bottleSummary } from "../lib/wine";
+  import { bottleSummary, DEFAULT_SIZE_ML, formatSize } from "../lib/wine";
 
   let { id }: { id: number } = $props();
 
@@ -15,13 +15,23 @@
   let confirming = $state(false);
   let adding = $state(false);
   let addCount = $state(1);
-  let addSize = $state(750);
+  let addSize = $state(DEFAULT_SIZE_ML);
+  let addBusy = $state(false);
+  let addFailed = $state(false);
 
   async function addBottles(): Promise<void> {
-    if (!wine) return;
-    wine = await api.addBottles(wine.id, { count: addCount, size_ml: addSize });
-    adding = false;
-    addCount = 1;
+    if (!wine || addBusy) return;
+    addBusy = true;
+    addFailed = false;
+    try {
+      wine = await api.addBottles(wine.id, { count: addCount, size_ml: addSize });
+      adding = false;
+      addCount = 1;
+    } catch {
+      addFailed = true;
+    } finally {
+      addBusy = false;
+    }
   }
   let reading = $state(false);
   let fillResult = $state<FillResult | null>(null);
@@ -125,8 +135,9 @@
         <BottlesPicker bind:count={addCount} bind:sizeMl={addSize} />
         <div class="confirm">
           <button onclick={() => (adding = false)}>{t("form.cancel")}</button>
-          <button class="primary" onclick={addBottles}>{t(addCount === 1 ? "duplicate.addOne" : "duplicate.add", { count: addCount })}</button>
+          <button class="primary" onclick={addBottles} disabled={addBusy}>{t(addCount === 1 ? "bottles.addOne" : "bottles.add", { count: addCount, size: formatSize(addSize) })}</button>
         </div>
+        {#if addFailed}<p class="error" role="alert">{t("form.error")}</p>{/if}
       </div>
     {:else}
       <button class="add-more" onclick={() => (adding = true)}>+ {t("detail.addBottles")}</button>

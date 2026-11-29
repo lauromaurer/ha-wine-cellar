@@ -6,7 +6,8 @@
 
   let wines = $state<Wine[]>([]);
   let toReview = $state(0);
-  api.listCaptures().then((c) => (toReview = c.length), () => (toReview = 0));
+  // Bottles (not entries) waiting in quick capture.
+  api.listCaptures().then((c) => (toReview = c.reduce((sum, x) => sum + x.count, 0)), () => (toReview = 0));
   let q = $state("");
   let type = $state<WineType | null>(null);
   let loaded = $state(false);

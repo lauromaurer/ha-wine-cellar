@@ -2,6 +2,9 @@ import type { WineType } from "./api";
 
 export const WINE_TYPES: WineType[] = ["red", "white", "rose", "sparkling", "sweet"];
 
+/** The usual bottle (0.75 l), preselected everywhere. */
+export const DEFAULT_SIZE_ML = 750;
+
 /** Common bottle sizes in ml, offered as quick choices. */
 export const BOTTLE_SIZES = [375, 750, 1500];
 

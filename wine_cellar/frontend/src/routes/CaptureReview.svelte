@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { api, type Capture } from "../lib/api";
+  import { api, type Capture, type Duplicate } from "../lib/api";
   import BottlesPicker from "../lib/BottlesPicker.svelte";
+  import { stillReading } from "../lib/captures";
+  import { watchDuplicate } from "../lib/duplicateCheck.svelte";
   import DuplicateNotice from "../lib/DuplicateNotice.svelte";
   import { t } from "../lib/i18n.svelte";
   import ProfileView from "../lib/ProfileView.svelte";
@@ -14,27 +16,33 @@
   let capture = $state<Capture | null>(null);
   let form = $state(emptyForm());
   let count = $state(1);
-  let sizeMl = $state(750);
+  let sizeMl = $state(0);
   let busy = $state(false);
   let failed = $state(false);
   let confirmingDiscard = $state(false);
 
+  let duplicate = $state<Duplicate | null>(null);
+  let filled = false; // the form is filled once, so later updates never overwrite the user's edits
+
   function show(c: Capture): void {
-    const firstLook = capture === null || capture.status !== c.status;
     capture = c;
-    if (firstLook) {
-      form = withReading(emptyForm(), c.fields);
+    if (!filled) {
       count = c.count;
       sizeMl = c.size_ml;
     }
+    if (!filled && !stillReading(c)) {
+      form = withReading(emptyForm(), c.fields);
+      filled = true;
+    }
   }
+  watchDuplicate(() => form, (d) => (duplicate = d));
 
   $effect(() => {
     api.getCapture(id).then(show, () => go("/captures"));
   });
 
   // While the AI is still reading this bottle, check back every few seconds.
-  const waiting = $derived(capture?.status === "pending" || capture?.status === "reading");
+  const waiting = $derived(capture !== null && stillReading(capture));
   $effect(() => {
     if (!waiting) return;
     const timer = setInterval(() => api.getCapture(id).then(show), 3000);
@@ -44,11 +52,11 @@
   /** After saving, go straight to the next capture that is ready, else back to the list. */
   async function toNext(): Promise<void> {
     const rest = await api.listCaptures();
-    const next = rest.find((c) => c.status === "ready") ?? rest[0];
+    const next = rest.find((c) => c.status === "ready");
     go(next ? `/captures/${next.id}` : "/captures");
   }
 
-  async function run(action: () => Promise<unknown>): Promise<void> {
+  async function finish(action: () => Promise<unknown>): Promise<void> {
     busy = true;
     failed = false;
     try {
@@ -63,12 +71,12 @@
 
   function save(event: SubmitEvent): void {
     event.preventDefault();
-    run(() => api.saveCapture(id, toFields(form), { count, size_ml: sizeMl }));
+    finish(() => api.saveCapture(id, toFields(form), { count, size_ml: sizeMl }));
   }
 
   const addToDuplicate = () =>
-    capture?.duplicate && run(() => api.addCaptureTo(id, capture!.duplicate!.id, { count, size_ml: sizeMl }));
-  const discard = () => run(() => api.deleteCapture(id));
+    duplicate && finish(() => api.addCaptureTo(id, duplicate!.id, { count, size_ml: sizeMl }));
+  const discard = () => finish(() => api.deleteCapture(id));
   const retry = () => api.retryCapture(id).then(show);
 </script>
 
@@ -88,8 +96,8 @@
       <button type="button" onclick={retry}>{t("captures.retry")}</button>
     {/if}
 
-    {#if capture.duplicate}
-      <DuplicateNotice duplicate={capture.duplicate} {count} {sizeMl} {busy} onadd={addToDuplicate} />
+    {#if duplicate}
+      <DuplicateNotice {duplicate} {count} {sizeMl} {busy} onadd={addToDuplicate} />
     {/if}
 
     <WineFieldsEditor bind:form />

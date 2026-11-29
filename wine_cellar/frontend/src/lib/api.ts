@@ -191,6 +191,11 @@ export const api = {
     }),
   updateWine: (id: number, wine: WineFields) =>
     request<WineDetail>(`api/wines/${id}`, { method: "PUT", body: JSON.stringify(wine) }),
+  findDuplicate: (producer: string, name: string, vintage: number | null) => {
+    const params = new URLSearchParams({ producer, name });
+    if (vintage !== null) params.set("vintage", String(vintage));
+    return request<Duplicate | null>(`api/wines/duplicate?${params}`);
+  },
   addBottles: (id: number, bottles: BottlesIn) =>
     request<WineDetail>(`api/wines/${id}/bottles`, { method: "POST", body: JSON.stringify(bottles) }),
 
@@ -202,6 +207,7 @@ export const api = {
     }),
   listCaptures: () => request<Capture[]>("api/captures"),
   getCapture: (id: number) => request<Capture>(`api/captures/${id}`),
+  retryAllCaptures: () => request<Capture[]>("api/captures/retry-all", { method: "POST" }),
   retryCapture: (id: number) => request<Capture>(`api/captures/${id}/retry`, { method: "POST" }),
   saveCapture: (id: number, wine: WineFields, bottles: BottlesIn) =>
     request<WineDetail>(`api/captures/${id}/save`, {

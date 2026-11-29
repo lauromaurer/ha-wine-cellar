@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, type Capture } from "../lib/api";
+  import { stillReading, wineTitle } from "../lib/captures";
   import { t } from "../lib/i18n.svelte";
   import { formatSize } from "../lib/wine";
 
@@ -17,20 +18,26 @@
   load();
 
   // While the AI is still reading, check back every few seconds.
-  const busy = $derived(captures.some((c) => c.status === "pending" || c.status === "reading"));
+  const busy = $derived(captures.some(stillReading));
+  const bottles = $derived(captures.reduce((sum, c) => sum + c.count, 0));
+  const unread = $derived(captures.filter((c) => !stillReading(c) && c.status !== "ready").length);
+
+  async function retryAll(): Promise<void> {
+    captures = await api.retryAllCaptures();
+  }
   $effect(() => {
     if (!busy) return;
     const timer = setInterval(load, 4000);
     return () => clearInterval(timer);
   });
 
-  function title(c: Capture): string {
-    return [c.fields.producer, c.fields.name, c.fields.vintage].filter(Boolean).join(" ");
-  }
 </script>
 
 <section class="card">
-  <h2>{t("captures.title")}</h2>
+  <h2>{t("captures.title")}{#if captures.length}<small class="muted count">{t("list.bottles", { count: bottles })}</small>{/if}</h2>
+  {#if unread}
+    <button onclick={retryAll}>{t("captures.retryAll", { count: unread })}</button>
+  {/if}
   {#if loaded && !captures.length}
     <p class="muted">{t("captures.empty")}</p>
     <a class="button" href="#/quick">{t("quick.start")}</a>
@@ -41,7 +48,7 @@
           <a href="#/captures/{c.id}">
             <img src={c.label_url} alt="" loading="lazy" />
             <span class="text">
-              <strong>{title(c) || t(`captures.status.${c.status}`)}</strong>
+              <strong>{wineTitle(c.fields) || t(`captures.status.${c.status}`)}</strong>
               <small class="muted">
                 {c.count} × {formatSize(c.size_ml)}
                 {#if c.status === "ready" && c.duplicate} · {t("captures.isDuplicate")}{/if}
@@ -59,6 +66,7 @@
 <style>
   .card { display: grid; gap: 12px; }
   h2 { margin: 0; }
+  .count { margin-left: 8px; font-size: 0.9rem; font-weight: 400; }
   ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   li a {
     display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 64px;

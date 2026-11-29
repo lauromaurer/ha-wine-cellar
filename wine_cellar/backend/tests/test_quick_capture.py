@@ -193,3 +193,51 @@ def test_quantity_can_be_corrected_when_adding_to_a_duplicate(tmp_path: Path) ->
     ).json()
 
     assert sorted(b["size_ml"] for b in wine["bottles"]) == [750, 1500, 1500, 1500, 1500]
+
+
+def test_duplicates_are_also_found_for_corrected_or_typed_wines(tmp_path: Path) -> None:
+    from tests.test_wines_api import CHIANTI
+
+    client = ha_client(in_ha(tmp_path), FakeHomeAssistant())
+    wine_id = client.post("/api/wines", json=CHIANTI).json()["id"]
+
+    same = client.get(
+        "/api/wines/duplicate",
+        params={"producer": " castello di ama ", "name": "CHIANTI CLASSICO", "vintage": 2019},
+    ).json()
+    other_vintage = client.get(
+        "/api/wines/duplicate",
+        params={"producer": "Castello di Ama", "name": "Chianti Classico", "vintage": 2020},
+    ).json()
+
+    assert same["id"] == wine_id
+    assert other_vintage is None
+
+
+def test_all_captures_stopped_by_the_limit_can_be_read_again_at_once(tmp_path: Path) -> None:
+    ha = FakeHomeAssistant(task_answers=READ_AS_BRUENDLMAYER)
+    limited = ha_client(in_ha(tmp_path, ai_daily_limit=0), ha)
+    capture(limited)
+    capture(limited)
+    assert [c["status"] for c in pending(limited)] == ["limit", "limit"]
+
+    next_day = ha_client(in_ha(tmp_path), ha)
+    response = next_day.post("/api/captures/retry-all")
+
+    assert response.status_code == 202
+    assert [c["status"] for c in pending(next_day)] == ["ready", "ready"]
+
+
+def test_a_duplicate_without_photos_takes_over_both_capture_photos(tmp_path: Path) -> None:
+    from tests.test_wines_api import CHIANTI
+
+    reading = READ_AS_BRUENDLMAYER[LABEL_TASK]
+    client = ha_client(in_ha(tmp_path), FakeHomeAssistant(task_answers=READ_AS_BRUENDLMAYER))
+    typed = CHIANTI | {k: reading[k] for k in ("producer", "name")} | {"vintage": 2019}
+    wine_id = client.post("/api/wines", json=typed).json()["id"]
+    entry = capture(client, back=True)
+
+    wine = client.post(f"/api/captures/{entry['id']}/add-to/{wine_id}").json()
+
+    assert client.get(f"/{wine['label_url']}").content == JPEG
+    assert client.get(f"/{wine['back_label_url']}").content == OTHER_JPEG

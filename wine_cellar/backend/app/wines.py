@@ -328,6 +328,12 @@ def build_router(db: Database, labels: LabelStore, ai: AiService) -> APIRouter:
         assert detail is not None
         return detail
 
+    @router.get("/duplicate")
+    def duplicate_route(producer: str = "", name: str = "", vintage: int | None = None) -> Duplicate | None:
+        """The existing Wine with this producer, name and vintage, if any (for corrected input)."""
+        with db.connect() as conn:
+            return find_duplicate(conn, {"producer": producer, "name": name, "vintage": vintage})
+
     @router.get("/{wine_id}")
     def get_route(wine_id: int) -> WineDetail:
         with db.connect() as conn:

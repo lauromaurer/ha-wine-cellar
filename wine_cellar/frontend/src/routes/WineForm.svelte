@@ -2,12 +2,13 @@
   import { untrack } from "svelte";
   import { api, type AiStatus, type Duplicate, type ProfileDraft, type WineDetail } from "../lib/api";
   import BottlesPicker from "../lib/BottlesPicker.svelte";
+  import { watchDuplicate } from "../lib/duplicateCheck.svelte";
   import DuplicateNotice from "../lib/DuplicateNotice.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
   import { toLabelJpeg } from "../lib/image";
   import ProfileView from "../lib/ProfileView.svelte";
   import { go } from "../lib/router.svelte";
-  import { formatSize } from "../lib/wine";
+  import { DEFAULT_SIZE_ML, formatSize } from "../lib/wine";
   import WineFieldsEditor from "../lib/WineFieldsEditor.svelte";
   import { emptyForm, formFromWine, toFields, withReading } from "../lib/wineForm";
 
@@ -16,7 +17,7 @@
 
   let form = $state(emptyForm());
   let count = $state(1);
-  let sizeMl = $state(750);
+  let sizeMl = $state(DEFAULT_SIZE_ML);
   let saving = $state(false);
   let failed = $state(false);
   let saved = $state<WineDetail | null>(null);
@@ -35,6 +36,8 @@
   let aiStatus = $state<AiStatus | "upload-failed" | null>(null);
   let profile = $state<ProfileDraft | null>(null);
   let duplicate = $state<Duplicate | null>(null);
+  // New wines only: re-check whenever producer, name or vintage change (also when typed by hand).
+  if (untrack(() => wineId) === undefined) watchDuplicate(() => form, (d) => (duplicate = d));
 
   function openCamera(): void {
     camera.click();
@@ -80,7 +83,6 @@
       const reading = await api.readLabels(drafts, i18n.lang);
       aiStatus = reading.status;
       profile = reading.profile;
-      duplicate = reading.duplicate;
       form = withReading(form, reading.fields);
     } catch {
       aiStatus = aiStatus ?? "failed";

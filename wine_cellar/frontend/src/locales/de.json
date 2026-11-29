@@ -157,8 +157,11 @@
   "captures.status.limit": "Tageslimit",
   "captures.status.unavailable": "KI fehlt",
   "duplicate.exists": "Diesen Wein gibt es schon:",
-  "duplicate.add": "{count} Flaschen hinzufügen",
-  "duplicate.addOne": "1 Flasche hinzufügen",
   "duplicate.orNew": "Oder unten als neuen Wein speichern",
-  "detail.addBottles": "Flaschen hinzufügen"
+  "detail.addBottles": "Flaschen hinzufügen",
+  "quick.unsent": "{count} Flaschen noch nicht gesendet (keine Verbindung?).",
+  "quick.sendAgain": "Nochmals senden",
+  "captures.retryAll": "{count} nochmals lesen",
+  "bottles.add": "{count} × {size} hinzufügen",
+  "bottles.addOne": "1 × {size} hinzufügen"
 }

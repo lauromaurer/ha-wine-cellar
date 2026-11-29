@@ -157,8 +157,11 @@
   "captures.status.limit": "Daily limit",
   "captures.status.unavailable": "No AI",
   "duplicate.exists": "This wine is already in the cellar:",
-  "duplicate.add": "Add {count} bottles",
-  "duplicate.addOne": "Add 1 bottle",
   "duplicate.orNew": "Or save it below as a new wine",
-  "detail.addBottles": "Add bottles"
+  "detail.addBottles": "Add bottles",
+  "quick.unsent": "{count} bottles not sent yet (no connection?).",
+  "quick.sendAgain": "Send again",
+  "captures.retryAll": "Read {count} again",
+  "bottles.add": "Add {count} × {size}",
+  "bottles.addOne": "Add 1 × {size}"
 }

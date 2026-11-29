@@ -1,15 +1,28 @@
 <script lang="ts">
   import { api, type Capture } from "../lib/api";
   import BottlesPicker from "../lib/BottlesPicker.svelte";
+  import { stillReading } from "../lib/captures";
   import { i18n, t } from "../lib/i18n.svelte";
   import { toLabelJpeg } from "../lib/image";
   import { go } from "../lib/router.svelte";
+  import { DEFAULT_SIZE_ML } from "../lib/wine";
 
-  /** Quick capture in the cellar: photo, quantity, next. The AI reads in the background. */
+  /**
+   * Quick capture in the cellar: photo, quantity, next bottle. The AI reads in the
+   * background. "Next bottle" opens the camera within the same tap (iOS only allows
+   * that during a tap) and sends the previous bottle in the background.
+   */
 
   interface Photo {
-    url: string; // preview, shown at once
-    draft: Promise<string>; // upload runs while the user sets the quantity
+    url: string; // preview of the original photo, shown at once
+    jpeg: Promise<Blob>; // shrunk for upload
+  }
+
+  interface Bottle {
+    front: Photo;
+    back: Photo | null;
+    count: number;
+    sizeMl: number;
   }
 
   let camera: HTMLInputElement;
@@ -17,85 +30,87 @@
   let front = $state<Photo | null>(null);
   let back = $state<Photo | null>(null);
   let count = $state(1);
-  let sizeMl = $state(750);
-  let sending = $state(false);
-  let failed = $state(false);
-  let captured = $state(0);
-  let queue = $state<Capture[]>([]);
+  let sizeMl = $state(DEFAULT_SIZE_ML);
+  let sent = $state(0);
+  let unsent = $state<Bottle[]>([]); // uploads that failed; kept so nothing is lost
+  let pending = $state<Capture[]>([]);
 
-  const reading = $derived(queue.filter((c) => c.status === "pending" || c.status === "reading").length);
+  const reading = $derived(pending.filter(stillReading).length);
 
-  async function refreshQueue(): Promise<void> {
+  async function refreshPending(): Promise<void> {
     try {
-      queue = await api.listCaptures();
+      pending = await api.listCaptures();
     } catch {
       // the counter is only informative
     }
   }
-  refreshQueue();
+  refreshPending();
   $effect(() => {
-    const timer = setInterval(refreshQueue, 4000);
+    const timer = setInterval(refreshPending, 4000);
     return () => clearInterval(timer);
   });
 
-  /** Preview from the original photo at once; shrink and upload in the background. */
   function take(input: HTMLInputElement): Photo | null {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return null;
-    return { url: URL.createObjectURL(file), draft: toLabelJpeg(file).then((j) => api.uploadDraft(j)) };
+    return { url: URL.createObjectURL(file), jpeg: toLabelJpeg(file) };
   }
 
-  function takeFront(): void {
-    front = take(camera);
-    failed = false;
-  }
-
-  function takeBack(): void {
-    back = take(backCamera);
-  }
-
-  /** Hand the bottle over to the background reading; returns false if the upload failed. */
-  async function send(): Promise<boolean> {
-    if (!front) return true;
-    sending = true;
-    failed = false;
+  /** Upload and hand one bottle to the background reading; a failure keeps it for "send again". */
+  async function send(bottle: Bottle): Promise<void> {
     try {
-      const frontDraft = await front.draft;
-      const backDraft = back ? await back.draft : null;
-      await api.createCapture(frontDraft, backDraft, { count, size_ml: sizeMl }, i18n.lang);
-      captured += 1;
-      for (const photo of [front, back]) if (photo) URL.revokeObjectURL(photo.url);
-      front = null;
-      back = null;
-      count = 1;
-      refreshQueue();
-      return true;
+      const frontDraft = await api.uploadDraft(await bottle.front.jpeg);
+      const backDraft = bottle.back ? await api.uploadDraft(await bottle.back.jpeg) : null;
+      await api.createCapture(frontDraft, backDraft, { count: bottle.count, size_ml: bottle.sizeMl }, i18n.lang);
+      sent += 1;
+      for (const photo of [bottle.front, bottle.back]) if (photo) URL.revokeObjectURL(photo.url);
+      refreshPending();
     } catch {
-      failed = true;
-      return false;
-    } finally {
-      sending = false;
+      unsent = [...unsent, bottle];
     }
   }
 
-  async function next(): Promise<void> {
-    if (await send()) camera.click(); // still inside the tap, so iOS allows the camera
+  /** Take the current bottle off the screen and send it in the background. */
+  function handOver(): Promise<void> | null {
+    if (!front) return null;
+    const bottle: Bottle = { front, back, count, sizeMl };
+    front = null;
+    back = null;
+    count = 1;
+    return send(bottle);
+  }
+
+  function next(): void {
+    handOver();
+    camera.click(); // synchronously, still inside the tap
   }
 
   async function done(): Promise<void> {
-    if (await send()) go("/captures");
+    await handOver();
+    if (!unsent.length) go("/captures");
+  }
+
+  async function sendAgain(): Promise<void> {
+    const retry = unsent;
+    unsent = [];
+    await Promise.all(retry.map(send));
   }
 </script>
 
-<input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={takeFront} />
-<input bind:this={backCamera} type="file" accept="image/*" capture="environment" hidden onchange={takeBack} />
+<input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={() => (front = take(camera))} />
+<input bind:this={backCamera} type="file" accept="image/*" capture="environment" hidden onchange={() => (back = take(backCamera))} />
 
 <section class="card quick">
   <h2>{t("quick.title")}</h2>
-  <p class="muted status" aria-live="polite">
-    {t("quick.counter", { captured, reading })}
-  </p>
+  <p class="muted status" aria-live="polite">{t("quick.counter", { captured: sent, reading })}</p>
+
+  {#if unsent.length}
+    <div class="unsent" role="alert">
+      <p>{t("quick.unsent", { count: unsent.length })}</p>
+      <button onclick={sendAgain}>{t("quick.sendAgain")}</button>
+    </div>
+  {/if}
 
   {#if !front}
     <button class="primary shoot" onclick={() => camera.click()}>
@@ -103,13 +118,13 @@
       {t("capture.photo")}
     </button>
     <p class="muted">{t("quick.hint")}</p>
-    {#if queue.length}
-      <a class="button" href="#/captures">{t("quick.toReview", { count: queue.length })}</a>
+    {#if pending.length}
+      <a class="button" href="#/captures">{t("quick.toReview", { count: pending.length })}</a>
     {/if}
   {:else}
     <div class="photos">
       <img class="preview" src={front.url} alt="" />
-      {#if back}<div class="back-done">✓ {t("quick.backTaken")}</div>{/if}
+      {#if back}<img class="preview back" src={back.url} alt="" />{/if}
     </div>
     {#if !back}
       <button class="back-label" onclick={() => backCamera.click()}>+ {t("capture.backLabel")}</button>
@@ -117,9 +132,8 @@
 
     <BottlesPicker bind:count bind:sizeMl />
 
-    {#if failed}<p class="error" role="alert">{t("quick.failed")}</p>{/if}
-    <button class="primary big" onclick={next} disabled={sending}>{t("form.next")}</button>
-    <button onclick={done} disabled={sending}>{t("quick.done")}</button>
+    <button class="primary big" onclick={next}>{t("form.next")}</button>
+    <button onclick={done}>{t("quick.done")}</button>
   {/if}
 </section>
 
@@ -129,9 +143,11 @@
   .status { margin: -8px 0 0; font-variant-numeric: tabular-nums; }
   .shoot { min-height: 140px; font-size: 1.25rem; gap: 12px; }
   .shoot svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
-  .photos { display: flex; gap: 8px; align-items: stretch; }
+  .photos { display: flex; gap: 8px; }
   .preview { flex: 1; min-width: 0; max-height: 240px; object-fit: contain; border-radius: 12px; background: var(--bg); }
-  .back-done { flex: 0 0 30%; display: grid; place-items: center; border-radius: 12px; background: var(--wine-soft); text-align: center; padding: 8px; }
+  .preview.back { flex: 0 0 35%; }
   .back-label { border-style: dashed; }
   .big { min-height: 64px; font-size: 1.15rem; }
+  .unsent { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--fail); border-radius: 12px; color: var(--fail); }
+  .unsent p { margin: 0; }
 </style>

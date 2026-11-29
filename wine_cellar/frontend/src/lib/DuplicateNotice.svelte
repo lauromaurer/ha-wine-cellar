@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Duplicate } from "./api";
+  import { wineTitle } from "./captures";
   import { t } from "./i18n.svelte";
+  import { formatSize } from "./wine";
 
   /** "This wine is already in the cellar": one tap adds the bottles to it. */
   let {
@@ -12,9 +14,7 @@
   }: { duplicate: Duplicate; count: number; sizeMl: number; busy?: boolean; onadd: () => void } =
     $props();
 
-  const wine = $derived(
-    [duplicate.producer, duplicate.name, duplicate.vintage].filter(Boolean).join(" "),
-  );
+  const wine = $derived(wineTitle(duplicate));
 </script>
 
 <div class="duplicate" role="status">
@@ -24,9 +24,9 @@
     ({t("list.bottles", { count: duplicate.bottle_count })})
   </p>
   <button type="button" class="primary" onclick={onadd} disabled={busy}>
-    + {t(count === 1 ? "duplicate.addOne" : "duplicate.add", { count })}
+    + {t(count === 1 ? "bottles.addOne" : "bottles.add", { count, size: formatSize(sizeMl) })}
   </button>
-  <small class="muted">{t("duplicate.orNew")} · {(sizeMl / 1000).toLocaleString("de-CH")} l</small>
+  <small class="muted">{t("duplicate.orNew")}</small>
 </div>
 
 <style>

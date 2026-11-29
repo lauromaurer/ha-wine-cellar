@@ -18,6 +18,7 @@ from app.db import Database
 from app.labels import LabelStore
 from app.profile import ProfileDraft
 from app.wines import (
+    LabelSide,
     BottlesIn,
     Duplicate,
     WineCreate,
@@ -177,6 +178,21 @@ def build_router(db: Database, labels: LabelStore, reader: CaptureReader) -> API
             raise HTTPException(404, "no photo")
         return FileResponse(labels.path(name), media_type="image/jpeg")
 
+    @router.post("/retry-all", status_code=202)
+    def retry_all_route(tasks: BackgroundTasks) -> list[CaptureOut]:
+        """Read again every capture the AI could not read (e.g. the next day after the limit)."""
+        with db.connect() as conn:
+            conn.execute(
+                "UPDATE capture SET status = 'pending', detail = '' "
+                "WHERE status IN ('failed', 'limit', 'unavailable')"
+            )
+            ids = [r["id"] for r in conn.execute("SELECT id FROM capture WHERE status = 'pending' ORDER BY id")]
+            rows = conn.execute("SELECT * FROM capture ORDER BY id").fetchall()
+            out = [_to_out(conn, r) for r in rows]
+        for capture_id in ids:
+            tasks.add_task(reader.read, capture_id)
+        return out
+
     @router.post("/{capture_id}/retry", status_code=202)
     def retry_route(capture_id: int, tasks: BackgroundTasks) -> CaptureOut:
         with db.connect() as conn:
@@ -224,10 +240,14 @@ def build_router(db: Database, labels: LabelStore, reader: CaptureReader) -> API
                 bottles or BottlesIn(count=row["count"], size_ml=row["size_ml"]),
                 row["created_by"] or user,
             )
-            leftovers = [row["front"], row["back"]]
-            if files["front"] is None and (label := labels.adopt(row["front"], wine_id)):
-                set_label_file(conn, wine_id, "front", label)
-                leftovers[0] = None
+            # Photos the existing wine lacks are taken over; the rest are deleted.
+            leftovers: list[str | None] = []
+            sides: tuple[tuple[LabelSide, str | None], ...] = (("front", row["front"]), ("back", row["back"]))
+            for side, photo in sides:
+                if photo and files[side] is None and (label := labels.adopt(photo, wine_id)):
+                    set_label_file(conn, wine_id, side, label)
+                else:
+                    leftovers.append(photo)
             conn.execute("DELETE FROM capture WHERE id = ?", (capture_id,))
             detail = get_wine(conn, wine_id)
         for name in leftovers:
