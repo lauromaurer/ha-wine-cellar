@@ -256,5 +256,17 @@
   "drunk.title": "Ausgetrunkene Flaschen",
   "drunk.empty": "Noch keine Flasche ausgetrunken.",
   "drunk.when": "Ausgetrunken am {when} von {user}",
-  "drunk.whenNoUser": "Ausgetrunken am {when}"
+  "drunk.whenNoUser": "Ausgetrunken am {when}",
+  "view.label": "Ansicht",
+  "view.list": "Liste",
+  "view.cards": "Karten",
+  "view.table": "Tabelle",
+  "table.type": "Typ",
+  "table.producer": "Produzent",
+  "table.name": "Wein",
+  "table.vintage": "Jahrgang",
+  "table.region": "Region",
+  "table.window": "Trinkfenster",
+  "table.cellar": "Im Keller",
+  "table.opened": "Geöffnet"
 }

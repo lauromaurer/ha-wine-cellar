@@ -256,5 +256,17 @@
   "drunk.title": "Drunk bottles",
   "drunk.empty": "No bottle finished yet.",
   "drunk.when": "Finished {when} by {user}",
-  "drunk.whenNoUser": "Finished {when}"
+  "drunk.whenNoUser": "Finished {when}",
+  "view.label": "View",
+  "view.list": "List",
+  "view.cards": "Cards",
+  "view.table": "Table",
+  "table.type": "Type",
+  "table.producer": "Producer",
+  "table.name": "Wine",
+  "table.vintage": "Vintage",
+  "table.region": "Region",
+  "table.window": "Drinking window",
+  "table.cellar": "In cellar",
+  "table.opened": "Opened"
 }

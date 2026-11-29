@@ -3,6 +3,9 @@
   import { t } from "../lib/i18n.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
   import { WINE_TYPES } from "../lib/wine";
+  import WineCards from "../lib/WineCards.svelte";
+  import WineTable from "../lib/WineTable.svelte";
+  import { setWineView, WINE_VIEWS, wineView } from "../lib/wineView.svelte";
 
   let wines = $state<Wine[]>([]);
   let toReview = $state(0);
@@ -41,7 +44,30 @@
 {/if}
 
 <div class="toolbar">
-  <input type="search" placeholder={t("list.search")} bind:value={q} aria-label={t("list.search")} />
+  <div class="search-row">
+    <input type="search" placeholder={t("list.search")} bind:value={q} aria-label={t("list.search")} />
+    <div class="views" role="group" aria-label={t("view.label")}>
+      {#each WINE_VIEWS as view (view)}
+        <button
+          aria-pressed={wineView.current === view}
+          onclick={() => setWineView(view)}
+          title={t(`view.${view}`)}
+          aria-label={t(`view.${view}`)}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            {#if view === "list"}
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            {:else if view === "cards"}
+              <rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" />
+              <rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" />
+            {:else}
+              <rect x="4" y="5" width="16" height="14" rx="1.5" /><path d="M4 10h16M4 14.5h16M10 10v9" />
+            {/if}
+          </svg>
+        </button>
+      {/each}
+    </div>
+  </div>
   <div class="chips" role="group">
     <button class="chip" aria-pressed={type === null} onclick={() => (type = null)}>{t("list.all")}</button>
     {#each WINE_TYPES as wt (wt)}
@@ -63,6 +89,11 @@
   </div>
 {:else if wines.length}
   <p class="muted summary">{t("list.summary", { wines: wines.length, bottles })}</p>
+  {#if wineView.current === "cards"}
+    <WineCards {wines} />
+  {:else if wineView.current === "table"}
+    <WineTable {wines} />
+  {:else}
   <ul class="wines">
     {#each wines as wine (wine.id)}
       <li>
@@ -88,10 +119,21 @@
       </li>
     {/each}
   </ul>
+  {/if}
 {/if}
 
 <style>
   .toolbar { display: grid; gap: 12px; margin-bottom: 16px; }
+  .search-row { display: flex; gap: 10px; align-items: center; }
+  .search-row input { flex: 1; min-width: 0; }
+  .views { display: flex; flex: none; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .views button {
+    border: none; border-radius: 0; min-width: 44px; min-height: 44px; padding: 0 10px;
+    display: grid; place-items: center; background: var(--surface);
+  }
+  .views button + button { border-left: 1px solid var(--border); }
+  .views button[aria-pressed="true"] { background: var(--wine-soft); }
+  .views svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   .review {
     display: block; margin-bottom: 14px; padding: 14px 16px; border-radius: 14px;
     background: var(--wine-soft); border: 1px solid var(--wine); color: inherit;
