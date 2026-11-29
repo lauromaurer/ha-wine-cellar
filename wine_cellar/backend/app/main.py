@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.db import Database
 from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
+from app.labels import LabelStore
 from app.system_check import Check, run_system_check
 from app.wines import build_router as wines_router
 
@@ -30,7 +31,7 @@ def create_app(
     """Build the app. Tests pass `ha_transport` to stand in for Home Assistant."""
     app = FastAPI(title="Wine Cellar", version=settings.version)
     db = Database(settings.db_path)
-    app.include_router(wines_router(db))
+    app.include_router(wines_router(db, LabelStore(settings.media_dir)))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

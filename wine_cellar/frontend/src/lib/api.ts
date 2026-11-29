@@ -27,6 +27,8 @@ export interface Wine extends WineFields {
   id: number;
   bottle_count: number;
   created_at: string;
+  /** Relative URL of the label photo, null = no photo yet. */
+  label_url: string | null;
 }
 
 export interface Bottle {
@@ -52,9 +54,10 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const json = typeof init.body === "string";
   const response = await fetch(path, {
     ...init,
-    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+    headers: init.headers ?? (json ? { "Content-Type": "application/json" } : undefined),
   });
   if (!response.ok) throw new ApiError(response.status);
   return response.status === 204 ? (undefined as T) : response.json();
@@ -80,4 +83,10 @@ export const api = {
   updateWine: (id: number, wine: WineFields) =>
     request<WineDetail>(`api/wines/${id}`, { method: "PUT", body: JSON.stringify(wine) }),
   deleteWine: (id: number) => request<void>(`api/wines/${id}`, { method: "DELETE" }),
+  uploadLabel: (id: number, jpeg: Blob) =>
+    request<WineDetail>(`api/wines/${id}/label`, {
+      method: "PUT",
+      body: jpeg,
+      headers: { "Content-Type": "image/jpeg" },
+    }),
 };

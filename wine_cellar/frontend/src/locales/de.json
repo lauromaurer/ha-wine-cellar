@@ -6,13 +6,11 @@
   "nav.system": "Systemcheck",
   "nav.back": "Zurück",
   "lang.label": "Sprache",
-
   "type.red": "Rot",
   "type.white": "Weiss",
   "type.rose": "Rosé",
   "type.sparkling": "Schaumwein",
   "type.sweet": "Süsswein",
-
   "list.search": "Suchen: Produzent, Wein, Region …",
   "list.all": "Alle",
   "list.empty": "Noch keine Weine im Keller.",
@@ -20,7 +18,6 @@
   "list.addFirst": "Ersten Wein erfassen",
   "list.bottles": "{count} Fl.",
   "list.summary": "{wines} Weine · {bottles} Flaschen",
-
   "field.producer": "Produzent",
   "field.name": "Wein",
   "field.vintage": "Jahrgang",
@@ -35,7 +32,6 @@
   "field.count": "Anzahl Flaschen",
   "field.size": "Flaschengrösse",
   "field.required": "Pflichtfeld",
-
   "form.addTitle": "Wein erfassen",
   "form.editTitle": "Wein bearbeiten",
   "form.save": "Speichern",
@@ -46,7 +42,6 @@
   "form.savedBottles": "{count} Flaschen à {size}",
   "form.next": "Nächste Flasche",
   "form.toList": "Zum Keller",
-
   "detail.bottles": "Flaschen",
   "detail.added": "Erfasst am {date} von {user}",
   "detail.addedNoUser": "Erfasst am {date}",
@@ -56,10 +51,13 @@
   "detail.deleteYes": "Ja, löschen",
   "detail.notFound": "Diesen Wein gibt es nicht (mehr).",
   "detail.noVintage": "ohne Jahrgang",
-
+  "label.add": "Etikett-Foto hinzufügen",
+  "label.replace": "Foto ersetzen",
+  "label.uploading": "Lade hoch …",
+  "label.error": "Foto konnte nicht gespeichert werden.",
+  "label.alt": "Etikett von {wine}",
   "load.error": "Laden fehlgeschlagen.",
   "load.retry": "Nochmals versuchen",
-
   "check.title": "Systemcheck",
   "check.intro": "Prüft die Verbindung zu Home Assistant und ob die KI strukturierte Antworten und Bilder versteht. Kostet zwei kleine KI-Aufrufe.",
   "check.run": "Systemcheck starten",

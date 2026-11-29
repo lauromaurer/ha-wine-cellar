@@ -60,7 +60,14 @@
     {#each wines as wine (wine.id)}
       <li>
         <a href="#/wine/{wine.id}">
-          <TypeDot type={wine.type} size={18} />
+          {#if wine.label_url}
+            <span class="thumb">
+              <img src={wine.label_url} alt="" loading="lazy" decoding="async" />
+              <span class="badge"><TypeDot type={wine.type} size={14} /></span>
+            </span>
+          {:else}
+            <span class="thumb none"><TypeDot type={wine.type} size={18} /></span>
+          {/if}
           <span class="text">
             <strong>{wine.producer}</strong>
             <span>{[wine.name, wine.vintage].filter(Boolean).join(" ")}</span>
@@ -87,6 +94,9 @@
     color: inherit; text-decoration: none;
   }
   .wines a:active { background: var(--wine-soft); }
+  .thumb { position: relative; width: 48px; height: 48px; flex: none; display: grid; place-items: center; }
+  .thumb img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+  .badge { position: absolute; right: -4px; bottom: -4px; display: flex; border: 2px solid var(--surface); border-radius: 50%; }
   .text { display: grid; flex: 1; min-width: 0; }
   .text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .count { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }

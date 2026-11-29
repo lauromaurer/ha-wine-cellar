@@ -4,10 +4,12 @@ import json
 import sqlite3
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Header, HTTPException, Response
+from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.db import Database
+from app.labels import InvalidLabel, LabelStore
 
 WineType = Literal["red", "white", "rose", "sparkling", "sweet"]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
@@ -38,6 +40,7 @@ class Wine(WineFields):
     id: int
     bottle_count: int
     created_at: str
+    label_url: str | None  # relative URL of the label photo, None = no photo yet
 
 
 class Bottle(BaseModel):
@@ -76,6 +79,9 @@ def _wine_values(fields: WineFields) -> tuple[Any, ...]:
 def _to_wine(row: sqlite3.Row) -> Wine:
     data = dict(row)
     data["grapes"] = json.loads(data["grapes"])
+    label = data.pop("label_image")
+    # The file name changes with every new photo, so ?v= makes browsers reload it.
+    data["label_url"] = f"api/wines/{data['id']}/label?v={label}" if label else None
     return Wine.model_validate(data)
 
 
@@ -137,11 +143,21 @@ def delete_wine(conn: sqlite3.Connection, wine_id: int) -> bool:
     return conn.execute("DELETE FROM wine WHERE id = ?", (wine_id,)).rowcount > 0
 
 
+def label_image(conn: sqlite3.Connection, wine_id: int) -> tuple[bool, str | None]:
+    """(wine exists, label file name or None)."""
+    row = conn.execute("SELECT label_image FROM wine WHERE id = ?", (wine_id,)).fetchone()
+    return (row is not None, row["label_image"] if row else None)
+
+
+def set_label_image(conn: sqlite3.Connection, wine_id: int, name: str | None) -> None:
+    conn.execute("UPDATE wine SET label_image = ? WHERE id = ?", (name, wine_id))
+
+
 # Home Assistant's Ingress adds this header with the logged-in user's name.
 UserHeader = Annotated[str, Header(alias="X-Remote-User-Display-Name")]
 
 
-def build_router(db: Database) -> APIRouter:
+def build_router(db: Database, labels: LabelStore) -> APIRouter:
     router = APIRouter(prefix="/api/wines")
 
     @router.get("")
@@ -177,8 +193,42 @@ def build_router(db: Database) -> APIRouter:
     @router.delete("/{wine_id}", status_code=204)
     def delete_route(wine_id: int) -> Response:
         with db.connect() as conn:
+            _, label = label_image(conn, wine_id)
             if not delete_wine(conn, wine_id):
                 raise HTTPException(404, "wine not found")
+        labels.delete(label)
         return Response(status_code=204)
+
+    @router.put("/{wine_id}/label")
+    async def put_label_route(wine_id: int, request: Request) -> WineDetail:
+        """Body: the JPEG itself (the browser already shrank it)."""
+        if request.headers.get("content-type") != "image/jpeg":
+            raise HTTPException(415, "label must be sent as image/jpeg")
+        with db.connect() as conn:
+            exists, old = label_image(conn, wine_id)
+        if not exists:
+            raise HTTPException(404, "wine not found")
+        try:
+            new = labels.save(wine_id, await request.body())
+        except InvalidLabel as err:
+            raise HTTPException(422, str(err)) from err
+        with db.connect() as conn:
+            set_label_image(conn, wine_id, new)
+            detail = get_wine(conn, wine_id)
+        labels.delete(old)
+        assert detail is not None
+        return detail
+
+    @router.get("/{wine_id}/label")
+    def get_label_route(wine_id: int) -> FileResponse:
+        with db.connect() as conn:
+            _, name = label_image(conn, wine_id)
+        if name is None or not labels.path(name).is_file():
+            raise HTTPException(404, "no label")
+        return FileResponse(
+            labels.path(name),
+            media_type="image/jpeg",
+            headers={"Cache-Control": "private, max-age=31536000, immutable"},
+        )
 
     return router

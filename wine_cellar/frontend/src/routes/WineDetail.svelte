@@ -2,6 +2,7 @@
   import { api, ApiError, type WineDetail } from "../lib/api";
   import { i18n, t } from "../lib/i18n.svelte";
   import { go } from "../lib/router.svelte";
+  import LabelPhoto from "../lib/LabelPhoto.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
   import { bottleSummary } from "../lib/wine";
 
@@ -46,6 +47,7 @@
   <p class="error" role="alert">{t("load.error")}</p>
 {:else if wine}
   <article class="card">
+    <LabelPhoto {wine} onchange={(updated) => (wine = updated)} />
     <header>
       <TypeDot type={wine.type} size={28} />
       <div>

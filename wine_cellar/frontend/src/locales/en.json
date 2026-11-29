@@ -6,13 +6,11 @@
   "nav.system": "System check",
   "nav.back": "Back",
   "lang.label": "Language",
-
   "type.red": "Red",
   "type.white": "White",
   "type.rose": "Rosé",
   "type.sparkling": "Sparkling",
   "type.sweet": "Sweet",
-
   "list.search": "Search: producer, wine, region …",
   "list.all": "All",
   "list.empty": "No wines in the cellar yet.",
@@ -20,7 +18,6 @@
   "list.addFirst": "Add your first wine",
   "list.bottles": "{count} btl.",
   "list.summary": "{wines} wines · {bottles} bottles",
-
   "field.producer": "Producer",
   "field.name": "Wine",
   "field.vintage": "Vintage",
@@ -35,7 +32,6 @@
   "field.count": "Number of bottles",
   "field.size": "Bottle size",
   "field.required": "Required",
-
   "form.addTitle": "Add wine",
   "form.editTitle": "Edit wine",
   "form.save": "Save",
@@ -46,7 +42,6 @@
   "form.savedBottles": "{count} bottles of {size}",
   "form.next": "Next bottle",
   "form.toList": "Go to cellar",
-
   "detail.bottles": "Bottles",
   "detail.added": "Added on {date} by {user}",
   "detail.addedNoUser": "Added on {date}",
@@ -56,10 +51,13 @@
   "detail.deleteYes": "Yes, delete",
   "detail.notFound": "This wine does not exist (any more).",
   "detail.noVintage": "non-vintage",
-
+  "label.add": "Add label photo",
+  "label.replace": "Replace photo",
+  "label.uploading": "Uploading …",
+  "label.error": "The photo could not be saved.",
+  "label.alt": "Label of {wine}",
   "load.error": "Loading failed.",
   "load.retry": "Try again",
-
   "check.title": "System check",
   "check.intro": "Checks the connection to Home Assistant and whether the AI handles structured answers and images. Costs two small AI calls.",
   "check.run": "Run system check",
