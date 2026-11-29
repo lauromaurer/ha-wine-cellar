@@ -78,12 +78,39 @@ export interface ProfileDraft {
   drink_until: number | null;
 }
 
+/** An existing Wine that a capture is the same as (see GLOSSARY.md). */
+export interface Duplicate {
+  id: number;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  bottle_count: number;
+}
+
 /** The AI's reading of a bottle's label photos (drafts until the wine is saved), with profile. */
 export interface LabelReading {
   status: AiStatus;
   fields: Partial<WineFields>;
   profile: ProfileDraft | null;
+  duplicate: Duplicate | null;
   detail: string;
+}
+
+export type CaptureStatus = "pending" | "reading" | "ready" | "failed" | "limit" | "unavailable";
+
+/** A pending capture from quick capture: photos + quantity, read by the AI in the background. */
+export interface Capture {
+  id: number;
+  status: CaptureStatus;
+  count: number;
+  size_ml: number;
+  created_at: string;
+  label_url: string;
+  back_label_url: string | null;
+  fields: Partial<WineFields>;
+  profile: ProfileDraft | null;
+  detail: string;
+  duplicate: Duplicate | null;
 }
 
 export interface FillResult {
@@ -164,6 +191,30 @@ export const api = {
     }),
   updateWine: (id: number, wine: WineFields) =>
     request<WineDetail>(`api/wines/${id}`, { method: "PUT", body: JSON.stringify(wine) }),
+  addBottles: (id: number, bottles: BottlesIn) =>
+    request<WineDetail>(`api/wines/${id}/bottles`, { method: "POST", body: JSON.stringify(bottles) }),
+
+  // Quick capture
+  createCapture: (front: string, back: string | null, bottles: BottlesIn, lang: string) =>
+    request<Capture>(`api/captures?lang=${lang}`, {
+      method: "POST",
+      body: JSON.stringify({ front, back, ...bottles }),
+    }),
+  listCaptures: () => request<Capture[]>("api/captures"),
+  getCapture: (id: number) => request<Capture>(`api/captures/${id}`),
+  retryCapture: (id: number) => request<Capture>(`api/captures/${id}/retry`, { method: "POST" }),
+  saveCapture: (id: number, wine: WineFields, bottles: BottlesIn) =>
+    request<WineDetail>(`api/captures/${id}/save`, {
+      method: "POST",
+      body: JSON.stringify({ ...wine, bottles }),
+    }),
+  addCaptureTo: (id: number, wineId: number, bottles: BottlesIn) =>
+    request<WineDetail>(`api/captures/${id}/add-to/${wineId}`, {
+      method: "POST",
+      body: JSON.stringify(bottles),
+    }),
+  deleteCapture: (id: number) => request<void>(`api/captures/${id}`, { method: "DELETE" }),
+
   requestProfile: (id: number, lang: string) =>
     request<WineDetail>(`api/wines/${id}/profile?lang=${lang}`, { method: "POST" }),
   deleteWine: (id: number) => request<void>(`api/wines/${id}`, { method: "DELETE" }),

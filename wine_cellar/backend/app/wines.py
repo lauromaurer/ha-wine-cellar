@@ -149,6 +149,59 @@ def create_wine(conn: sqlite3.Connection, wine: WineCreate, user: str) -> int:
     return wine_id
 
 
+def save_new_wine(
+    conn: sqlite3.Connection, labels: LabelStore, wine: WineCreate, user: str
+) -> WineDetail:
+    """Insert a wine with its bottles; adopt its photos and the profile read during capture."""
+    wine_id = create_wine(conn, wine, user)
+    photos: dict[LabelSide, str | None] = {"front": wine.draft_label, "back": wine.draft_back_label}
+    for side, photo in photos.items():
+        if photo and (label := labels.adopt(photo, wine_id)):
+            set_label_file(conn, wine_id, side, label)
+    if (p := wine.profile) is not None:
+        save_profile(conn, wine_id, ProfileOutcome("ok", p.profile, p.drink_from, p.drink_until))
+    detail = get_wine(conn, wine_id)
+    assert detail is not None
+    return detail
+
+
+def add_bottles(conn: sqlite3.Connection, wine_id: int, bottles: BottlesIn, user: str) -> None:
+    conn.executemany(
+        "INSERT INTO bottle (wine_id, size_ml, added_by) VALUES (?, ?, ?)",
+        [(wine_id, bottles.size_ml, user)] * bottles.count,
+    )
+
+
+class Duplicate(BaseModel):
+    """An existing Wine that a capture is the same as (see GLOSSARY.md)."""
+
+    id: int
+    producer: str
+    name: str
+    vintage: int | None
+    bottle_count: int
+
+
+def find_duplicate(conn: sqlite3.Connection, fields: dict[str, Any]) -> Duplicate | None:
+    """Same producer, name and vintage, ignoring case (umlauts included) and spacing."""
+    producer = str(fields.get("producer") or "").strip()
+    if not producer:
+        return None
+    row = conn.execute(
+        _SELECT_WINES
+        + """ WHERE fold(trim(w.producer)) = ? AND fold(trim(w.name)) = ? AND w.vintage IS ?
+              GROUP BY w.id ORDER BY w.id LIMIT 1""",
+        (
+            producer.casefold(),
+            str(fields.get("name") or "").strip().casefold(),
+            fields.get("vintage"),
+        ),
+    ).fetchone()
+    if row is None:
+        return None
+    return Duplicate.model_validate(dict(row))
+
+
 def update_wine(conn: sqlite3.Connection, wine_id: int, fields: WineFields) -> bool:
     assignments = ", ".join(f"{c.strip()} = ?" for c in _WINE_COLUMNS.split(","))
     cursor = conn.execute(
@@ -251,18 +304,15 @@ def build_router(db: Database, labels: LabelStore, ai: AiService) -> APIRouter:
     def create_route(wine: WineCreate, user: UserHeader = "") -> WineDetail:
         """Save a wine; no AI call (the profile is written on request, see below)."""
         with db.connect() as conn:
-            wine_id = create_wine(conn, wine, user)
-            drafts: dict[LabelSide, str | None] = {
-                "front": wine.draft_label,
-                "back": wine.draft_back_label,
-            }
-            for side, draft in drafts.items():
-                if draft and (label := labels.adopt(draft, wine_id)):
-                    set_label_file(conn, wine_id, side, label)
-            if (p := wine.profile) is not None:
-                save_profile(
-                    conn, wine_id, ProfileOutcome("ok", p.profile, p.drink_from, p.drink_until)
-                )
+            return save_new_wine(conn, labels, wine, user)
+
+    @router.post("/{wine_id}/bottles")
+    def add_bottles_route(wine_id: int, bottles: BottlesIn, user: UserHeader = "") -> WineDetail:
+        """More bottles of a wine already in the cellar."""
+        with db.connect() as conn:
+            if get_wine(conn, wine_id) is None:
+                raise HTTPException(404, "wine not found")
+            add_bottles(conn, wine_id, bottles, user)
             detail = get_wine(conn, wine_id)
         assert detail is not None
         return detail

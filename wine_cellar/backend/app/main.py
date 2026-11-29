@@ -1,5 +1,8 @@
 """FastAPI application: JSON API under /api, the built frontend everywhere else."""
 
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -13,6 +16,8 @@ from fastapi.staticfiles import StaticFiles
 from app.ai import AiService, AiServiceConfig, AiSettingsStore
 from app.ai_settings import build_router as ai_settings_router
 from app.capture import build_router as capture_router
+from app.captures import CaptureReader
+from app.captures import build_router as captures_router
 from app.db import Database
 from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
 from app.labels import LabelStore
@@ -44,7 +49,17 @@ def create_app(
     admin_check: AdminCheck | None = None,
 ) -> FastAPI:
     """Build the app. Tests pass transports to stand in for Home Assistant and Anthropic."""
-    app = FastAPI(title="Wine Cellar", version=settings.version)
+    background: set[asyncio.Task[None]] = set()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # Continue reading quick captures that were waiting when the app stopped.
+        task = asyncio.create_task(reader.read_all_pending())
+        background.add(task)
+        task.add_done_callback(background.discard)
+        yield
+
+    app = FastAPI(title="Wine Cellar", version=settings.version, lifespan=lifespan)
 
     if settings.trusted_proxy:
 
@@ -77,6 +92,8 @@ def create_app(
         reset_pending_profiles(conn)
     app.include_router(wines_router(db, labels, ai))
     app.include_router(capture_router(ai, labels, db))
+    reader = CaptureReader(db, ai)
+    app.include_router(captures_router(db, labels, reader))
     if admin_check is None:
         admin_check = (
             ha_admin_check(settings.supervisor_token)

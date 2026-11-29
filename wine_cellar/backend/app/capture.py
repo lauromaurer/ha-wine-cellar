@@ -14,7 +14,7 @@ from app.analysis import analyse_labels
 from app.db import Database
 from app.labels import InvalidLabel, LabelStore
 from app.profile import ProfileDraft
-from app.wines import WineDetail, fill_empty_fields, get_wine, label_files
+from app.wines import Duplicate, WineDetail, fill_empty_fields, find_duplicate, get_wine, label_files
 
 
 class DraftOut(BaseModel):
@@ -29,6 +29,7 @@ class LabelReadResult(BaseModel):
     status: AiStatus
     fields: dict[str, Any]  # suggested Wine fields; may be empty
     profile: ProfileDraft | None  # pass back as `profile` when saving the wine
+    duplicate: Duplicate | None  # the existing Wine with the same producer/name/vintage
     detail: str
 
 
@@ -62,7 +63,10 @@ def build_router(ai: AiService, labels: LabelStore, db: Database) -> APIRouter:
         if not all(labels.is_draft(name) for name in body.drafts):
             raise HTTPException(422, "unknown draft")
         analysis = await analyse_labels(ai, body.drafts, lang)
+        with db.connect() as conn:
+            duplicate = find_duplicate(conn, analysis.fields)
         return LabelReadResult(
+            duplicate=duplicate,
             status=analysis.status,
             fields=analysis.fields,
             profile=analysis.profile,

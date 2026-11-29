@@ -5,6 +5,8 @@
   import { WINE_TYPES } from "../lib/wine";
 
   let wines = $state<Wine[]>([]);
+  let toReview = $state(0);
+  api.listCaptures().then((c) => (toReview = c.length), () => (toReview = 0));
   let q = $state("");
   let type = $state<WineType | null>(null);
   let loaded = $state(false);
@@ -32,6 +34,10 @@
   const bottles = $derived(wines.reduce((sum, w) => sum + w.bottle_count, 0));
   const filtering = $derived(q !== "" || type !== null);
 </script>
+
+{#if toReview}
+  <a class="review" href="#/captures">📷 {t("captures.banner", { count: toReview })} ›</a>
+{/if}
 
 <div class="toolbar">
   <input type="search" placeholder={t("list.search")} bind:value={q} aria-label={t("list.search")} />
@@ -82,6 +88,11 @@
 
 <style>
   .toolbar { display: grid; gap: 12px; margin-bottom: 16px; }
+  .review {
+    display: block; margin-bottom: 14px; padding: 14px 16px; border-radius: 14px;
+    background: var(--wine-soft); border: 1px solid var(--wine); color: inherit;
+    text-decoration: none; font-weight: 600;
+  }
   .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 40px; border-radius: 20px; padding: 0 14px; }
   .chip[aria-pressed="true"] { border-color: var(--wine); background: var(--wine-soft); font-weight: 600; }

@@ -11,6 +11,8 @@ MAX_LABEL_BYTES = 5 * 1024 * 1024
 # A draft is a capture photo whose wine is not saved yet.
 DRAFT_PATTERN = re.compile(r"draft-[0-9a-f]{16}\.jpg")
 DRAFT_MAX_AGE_SECONDS = 24 * 3600
+# A quick-capture photo waiting to be checked; kept until then, however long that takes.
+CAPTURE_PATTERN = re.compile(r"capture-[0-9a-f]{16}\.jpg")
 
 
 class InvalidLabel(ValueError):
@@ -43,9 +45,20 @@ class LabelStore:
         """True for an existing draft; the name pattern also rules out paths like ../x."""
         return bool(DRAFT_PATTERN.fullmatch(name)) and (self.dir / name).is_file()
 
-    def adopt(self, draft: str, wine_id: int) -> str | None:
-        """Turn a draft into the label of a saved wine; None if the draft is unknown."""
+    def keep_for_capture(self, draft: str) -> str | None:
+        """Move a draft out of the 24-hour cleanup into a pending capture; None if unknown."""
         if not self.is_draft(draft):
+            return None
+        name = f"capture-{secrets.token_hex(8)}.jpg"
+        (self.dir / draft).rename(self.dir / name)
+        return name
+
+    def is_capture_photo(self, name: str) -> bool:
+        return bool(CAPTURE_PATTERN.fullmatch(name)) and (self.dir / name).is_file()
+
+    def adopt(self, draft: str, wine_id: int) -> str | None:
+        """Turn a draft or capture photo into the label of a saved wine; None if unknown."""
+        if not (self.is_draft(draft) or self.is_capture_photo(draft)):
             return None
         name = f"{wine_id}-{secrets.token_hex(4)}.jpg"
         (self.dir / draft).rename(self.dir / name)

@@ -3,6 +3,9 @@
   import { i18n, LANGS, setLang, t } from "./lib/i18n.svelte";
   import { router } from "./lib/router.svelte";
   import AiSettings from "./routes/AiSettings.svelte";
+  import CaptureList from "./routes/CaptureList.svelte";
+  import CaptureReview from "./routes/CaptureReview.svelte";
+  import QuickCapture from "./routes/QuickCapture.svelte";
   import SystemCheck from "./routes/SystemCheck.svelte";
   import WineDetail from "./routes/WineDetail.svelte";
   import WineForm from "./routes/WineForm.svelte";
@@ -53,6 +56,12 @@
     {#key route.id}<WineDetail id={route.id} />{/key}
   {:else if route.name === "system"}
     <SystemCheck />
+  {:else if route.name === "quick"}
+    <QuickCapture />
+  {:else if route.name === "captures"}
+    <CaptureList />
+  {:else if route.name === "capture"}
+    {#key route.id}<CaptureReview id={route.id} />{/key}
   {:else if route.name === "settings"}
     <!-- Settings page: AI first; more sections (about, links) can follow. -->
     <h2 class="page-title">{t("settings.page")}</h2>

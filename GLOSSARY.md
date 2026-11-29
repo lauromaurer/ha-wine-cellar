@@ -61,6 +61,18 @@ _Avoid_: Case, Karton, crate
 Adding Bottles to the cellar: photo of the Label, AI reads it, user confirms, Bottles are saved.
 _Avoid_: Import, Eingabe, entry
 
+**Schnellerfassung / Quick capture**:
+Capture in two steps for many bottles: in the cellar only photos and quantities, the AI reads them in the background; the user checks each one later.
+_Avoid_: Batch, bulk import, scan mode
+
+**Zu prüfen / Pending capture**:
+A quick-capture entry (photos, quantity, AI reading) that is not yet saved as Bottles of a Wine.
+_Avoid_: Draft, inbox, queue item
+
+**Doppelter Wein / Duplicate**:
+A captured wine that already exists in the cellar (same producer, name and vintage); its Bottles are added to the existing Wine instead.
+_Avoid_: Match, copy
+
 **Ereignis / Event**:
 A record that something happened to a Bottle (added, drunk), with when and by which household member.
 _Avoid_: Log, history entry, transaction

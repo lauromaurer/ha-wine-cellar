@@ -2,6 +2,7 @@
   import { api, ApiError, type FillResult, type WineDetail } from "../lib/api";
   import { i18n, t } from "../lib/i18n.svelte";
   import { go } from "../lib/router.svelte";
+  import BottlesPicker from "../lib/BottlesPicker.svelte";
   import LabelPhoto from "../lib/LabelPhoto.svelte";
   import ProfileCard from "../lib/ProfileCard.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
@@ -12,6 +13,16 @@
   let wine = $state<WineDetail | null>(null);
   let status = $state<"loading" | "ready" | "missing" | "failed">("loading");
   let confirming = $state(false);
+  let adding = $state(false);
+  let addCount = $state(1);
+  let addSize = $state(750);
+
+  async function addBottles(): Promise<void> {
+    if (!wine) return;
+    wine = await api.addBottles(wine.id, { count: addCount, size_ml: addSize });
+    adding = false;
+    addCount = 1;
+  }
   let reading = $state(false);
   let fillResult = $state<FillResult | null>(null);
 
@@ -109,6 +120,18 @@
       {#if wine.notes}<dt>{t("field.notes")}</dt><dd class="notes">{wine.notes}</dd>{/if}
     </dl>
 
+    {#if adding}
+      <div class="add-bottles">
+        <BottlesPicker bind:count={addCount} bind:sizeMl={addSize} />
+        <div class="confirm">
+          <button onclick={() => (adding = false)}>{t("form.cancel")}</button>
+          <button class="primary" onclick={addBottles}>{t(addCount === 1 ? "duplicate.addOne" : "duplicate.add", { count: addCount })}</button>
+        </div>
+      </div>
+    {:else}
+      <button class="add-more" onclick={() => (adding = true)}>+ {t("detail.addBottles")}</button>
+    {/if}
+
     <ProfileCard {wine} onchange={(updated) => (wine = updated)} />
 
     <div class="actions">
@@ -137,6 +160,8 @@
   dd { margin: 0; display: grid; gap: 2px; }
   .notes { white-space: pre-wrap; }
   .actions { display: grid; gap: 10px; }
+  .add-more { width: 100%; margin: -8px 0 16px; border-style: dashed; }
+  .add-bottles { display: grid; gap: 10px; margin: -8px 0 16px; padding: 12px; border-radius: 12px; background: var(--bg); }
   .confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .actions .error { margin: 0; }
 </style>

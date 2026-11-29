@@ -1,29 +1,20 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import {
-    api,
-    type AiStatus,
-    type ProfileDraft,
-    type WineDetail,
-    type WineFields,
-    type WineType,
-  } from "../lib/api";
+  import { api, type AiStatus, type Duplicate, type ProfileDraft, type WineDetail } from "../lib/api";
+  import BottlesPicker from "../lib/BottlesPicker.svelte";
+  import DuplicateNotice from "../lib/DuplicateNotice.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
   import { toLabelJpeg } from "../lib/image";
   import ProfileView from "../lib/ProfileView.svelte";
   import { go } from "../lib/router.svelte";
-  import TypeDot from "../lib/TypeDot.svelte";
-  import { BOTTLE_SIZES, formatSize, WINE_TYPES } from "../lib/wine";
+  import { formatSize } from "../lib/wine";
+  import WineFieldsEditor from "../lib/WineFieldsEditor.svelte";
+  import { emptyForm, formFromWine, toFields, withReading } from "../lib/wineForm";
 
   /** Without `wineId` the form captures a new wine; with it, it edits that wine. */
   let { wineId }: { wineId?: number } = $props();
 
-  // Inputs hold text; they are converted to WineFields only on save.
-  const empty = {
-    producer: "", name: "", vintage: "", type: "red" as WineType,
-    country: "", region: "", grapes: "", price: "", notes: "",
-  };
-  let form = $state({ ...empty });
+  let form = $state(emptyForm());
   let count = $state(1);
   let sizeMl = $state(750);
   let saving = $state(false);
@@ -43,6 +34,7 @@
   let backDraft = $state<string | null>(null);
   let aiStatus = $state<AiStatus | "upload-failed" | null>(null);
   let profile = $state<ProfileDraft | null>(null);
+  let duplicate = $state<Duplicate | null>(null);
 
   function openCamera(): void {
     camera.click();
@@ -88,17 +80,8 @@
       const reading = await api.readLabels(drafts, i18n.lang);
       aiStatus = reading.status;
       profile = reading.profile;
-      const f = reading.fields;
-      form = {
-        ...form,
-        producer: f.producer ?? form.producer,
-        name: f.name ?? form.name,
-        vintage: f.vintage?.toString() ?? form.vintage,
-        type: f.type ?? form.type,
-        country: f.country ?? form.country,
-        region: f.region ?? form.region,
-        grapes: f.grapes?.join(", ") ?? form.grapes,
-      };
+      duplicate = reading.duplicate;
+      form = withReading(form, reading.fields);
     } catch {
       aiStatus = aiStatus ?? "failed";
     }
@@ -107,29 +90,8 @@
 
   $effect(() => {
     if (wineId === undefined) return;
-    api.getWine(wineId).then((wine) => {
-      form = {
-        producer: wine.producer, name: wine.name, vintage: wine.vintage?.toString() ?? "",
-        type: wine.type, country: wine.country, region: wine.region,
-        grapes: wine.grapes.join(", "), price: wine.price?.toString() ?? "", notes: wine.notes,
-      };
-    });
+    api.getWine(wineId).then((wine) => (form = formFromWine(wine)));
   });
-
-  function toFields(): WineFields {
-    const number = (text: string) => (text.trim() === "" ? null : Number(text.replace(",", ".")));
-    return {
-      producer: form.producer.trim(),
-      name: form.name.trim(),
-      vintage: number(form.vintage),
-      type: form.type,
-      country: form.country.trim(),
-      region: form.region.trim(),
-      grapes: form.grapes.split(",").map((g) => g.trim()).filter(Boolean),
-      price: number(form.price),
-      notes: form.notes.trim(),
-    };
-  }
 
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -137,11 +99,31 @@
     failed = false;
     try {
       if (wineId !== undefined) {
-        await api.updateWine(wineId, toFields());
+        await api.updateWine(wineId, toFields(form));
         go(`/wine/${wineId}`);
       } else {
-        saved = await api.createWine(toFields(), { count, size_ml: sizeMl }, { front: draft, back: backDraft }, i18n.lang, profile);
+        saved = await api.createWine(
+          toFields(form),
+          { count, size_ml: sizeMl },
+          { front: draft, back: backDraft },
+          i18n.lang,
+          profile,
+        );
       }
+    } catch {
+      failed = true;
+    } finally {
+      saving = false;
+    }
+  }
+
+  /** A Duplicate: add the bottles to the existing wine instead of saving a new one. */
+  async function addToDuplicate(): Promise<void> {
+    if (!duplicate) return;
+    saving = true;
+    failed = false;
+    try {
+      saved = await api.addBottles(duplicate.id, { count, size_ml: sizeMl });
     } catch {
       failed = true;
     } finally {
@@ -151,13 +133,14 @@
 
   /** Ready for the next wine; opens the camera right away (this runs in a tap, so iOS allows it). */
   function next(): void {
-    form = { ...empty };
+    form = emptyForm();
     count = 1;
     saved = null;
     draft = null;
     backDraft = null;
     aiStatus = null;
     profile = null;
+    duplicate = null;
     for (const url of [photoUrl, backPhotoUrl]) if (url) URL.revokeObjectURL(url);
     photoUrl = null;
     backPhotoUrl = null;
@@ -179,6 +162,7 @@
       {t("capture.photo")}
     </button>
     <p class="muted">{t("capture.photoHint")}</p>
+    <a class="button" href="#/quick">{t("quick.start")}</a>
     <button onclick={() => (step = "form")}>{t("capture.withoutPhoto")}</button>
   </section>
 {:else if step === "front"}
@@ -200,7 +184,7 @@
 {:else if saved}
   <section class="card done">
     <p class="big">✓ {t("form.saved", { wine: [saved.producer, saved.name, saved.vintage].filter(Boolean).join(" ") })}</p>
-    <p class="muted">{t(saved.bottle_count === 1 ? "form.savedBottle" : "form.savedBottles", { count: saved.bottle_count, size: formatSize(sizeMl) })}</p>
+    <p class="muted">{t(count === 1 ? "form.savedBottle" : "form.savedBottles", { count, size: formatSize(sizeMl) })}</p>
     <button class="primary" onclick={next}>{t("form.next")}</button>
     <a class="button" href="#/">{t("form.toList")}</a>
   </section>
@@ -217,60 +201,12 @@
     {#if aiStatus}
       <p class="notice" class:warn={aiStatus !== "ok"} role="status">{t(`capture.ai.${aiStatus}`)}</p>
     {/if}
-
-    <fieldset>
-      <legend>{t("field.type")}</legend>
-      <div class="types">
-        {#each WINE_TYPES as wt (wt)}
-          <button type="button" aria-pressed={form.type === wt} onclick={() => (form.type = wt)}>
-            <TypeDot type={wt} size={14} />{t(`type.${wt}`)}
-          </button>
-        {/each}
-      </div>
-    </fieldset>
-
-    <label>{t("field.producer")} *
-      <input bind:value={form.producer} required autocomplete="off" />
-    </label>
-    <label>{t("field.name")}
-      <input bind:value={form.name} autocomplete="off" />
-    </label>
-    <div class="row">
-      <label>{t("field.vintage")}
-        <input bind:value={form.vintage} inputmode="numeric" pattern="[0-9]{'{4}'}" placeholder={t("field.vintageHint")} />
-      </label>
-      <label>{t("field.price")}
-        <input bind:value={form.price} inputmode="decimal" pattern="[0-9]+([.,][0-9]{'{1,2}'})?" />
-      </label>
-    </div>
-    <div class="row">
-      <label>{t("field.country")}<input bind:value={form.country} autocomplete="off" /></label>
-      <label>{t("field.region")}<input bind:value={form.region} autocomplete="off" /></label>
-    </div>
-    <label>{t("field.grapes")}
-      <input bind:value={form.grapes} placeholder={t("field.grapesHint")} autocomplete="off" />
-    </label>
-
-    {#if wineId === undefined}
-      <div class="row">
-        <fieldset>
-          <legend>{t("field.count")}</legend>
-          <div class="stepper">
-            <button type="button" onclick={() => (count = Math.max(1, count - 1))} aria-label="−1">−</button>
-            <input type="number" min="1" max="100" bind:value={count} inputmode="numeric" aria-label={t("field.count")} />
-            <button type="button" onclick={() => (count = Math.min(100, count + 1))} aria-label="+1">+</button>
-          </div>
-        </fieldset>
-        <fieldset>
-          <legend>{t("field.size")}</legend>
-          <div class="segmented">
-            {#each BOTTLE_SIZES as size (size)}
-              <button type="button" aria-pressed={sizeMl === size} onclick={() => (sizeMl = size)}>{formatSize(size)}</button>
-            {/each}
-          </div>
-        </fieldset>
-      </div>
+    {#if duplicate && wineId === undefined}
+      <DuplicateNotice {duplicate} {count} {sizeMl} busy={saving} onadd={addToDuplicate} />
     {/if}
+
+    <WineFieldsEditor bind:form />
+    {#if wineId === undefined}<BottlesPicker bind:count bind:sizeMl />{/if}
 
     {#if profile}
       <section class="profile">
@@ -295,30 +231,18 @@
 <style>
   form, .done { display: grid; gap: 14px; }
   h2 { margin: 0; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 480px) { .row { grid-template-columns: 1fr; } }
-  .types { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-  .types button { display: flex; align-items: center; justify-content: center; gap: 8px; }
-  .types button[aria-pressed="true"], .segmented button[aria-pressed="true"] {
-    border-color: var(--wine); background: var(--wine-soft); font-weight: 600;
-  }
-  .stepper { display: grid; grid-template-columns: 48px 1fr 48px; gap: 6px; }
-  .stepper input { text-align: center; font-variant-numeric: tabular-nums; }
-  .stepper button { padding: 0; font-size: 1.4rem; }
-  .segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .segmented button { padding: 0 6px; }
   .actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 6px; }
   .done .big, .start .big { font-size: 1.2rem; font-weight: 600; margin: 0; }
+  .done .muted { margin: 0 0 6px; }
   .start { display: grid; gap: 14px; text-align: center; }
   .shoot { min-height: 120px; font-size: 1.2rem; gap: 12px; }
   .shoot svg { width: 36px; height: 36px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
   .photos { display: flex; gap: 8px; }
-  .profile { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--bg); }
-  .profile h3 { margin: 0; font-size: 1.05rem; }
   .photos .preview { flex: 1; min-width: 0; }
   .back-label { border-style: dashed; }
   .preview { width: 100%; max-height: 260px; object-fit: contain; border-radius: 12px; background: var(--bg); }
   .notice { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--wine-soft); }
   .notice.warn { background: transparent; border: 1px solid var(--fail); color: var(--fail); }
-  .done .muted { margin: 0 0 6px; }
+  .profile { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--bg); }
+  .profile h3 { margin: 0; font-size: 1.05rem; }
 </style>
