@@ -44,11 +44,12 @@ jobs:
 
       - name: Normalize app information
         id: normalize
+        # The info helper returns JSON-encoded strings ("..."), so decode them.
         env:
-          IMAGE: ${{ steps.info.outputs.image }}
-          VERSION: ${{ steps.info.outputs.version }}
-          NAME: ${{ steps.info.outputs.name }}
-          DESCRIPTION: ${{ steps.info.outputs.description }}
+          IMAGE: ${{ fromJSON(steps.info.outputs.image) }}
+          VERSION: ${{ fromJSON(steps.info.outputs.version) }}
+          NAME: ${{ fromJSON(steps.info.outputs.name) }}
+          DESCRIPTION: ${{ fromJSON(steps.info.outputs.description) }}
         run: |
           {
             echo "image_name=${IMAGE##*/}"

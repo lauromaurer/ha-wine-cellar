@@ -11,7 +11,6 @@ arch:
 image: "ghcr.io/lauromaurer/wine-cellar"
 init: false
 ingress: true
-ingress_port: 8099
 panel_icon: mdi:glass-wine
 panel_title: Weinkeller
 # Every family member's HA user may open the panel, not only admins.
