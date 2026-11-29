@@ -10,7 +10,9 @@ import json
 import logging
 import time
 from collections.abc import Awaitable, Callable
+from typing import Annotated
 
+from fastapi import Header, HTTPException
 from websockets.asyncio.client import connect
 
 AdminCheck = Callable[[str | None], Awaitable[bool]]
@@ -25,6 +27,20 @@ logger = logging.getLogger(__name__)
 async def everyone_is_admin(user_id: str | None) -> bool:
     """Outside Home Assistant (local development) there are no users to tell apart."""
     return True
+
+
+# Set by Home Assistant's Ingress (trusted: the app only accepts the Supervisor).
+UserIdHeader = Annotated[str | None, Header(alias="X-Remote-User-Id")]
+
+
+def require_admin(is_admin: AdminCheck) -> Callable[..., Awaitable[None]]:
+    """A FastAPI dependency that refuses (403) anyone who is not an HA administrator."""
+
+    async def dependency(user_id: UserIdHeader = None) -> None:
+        if not await is_admin(user_id):
+            raise HTTPException(403, "only Home Assistant administrators may do this")
+
+    return dependency
 
 
 def ha_admin_check(token: str, url: str = SUPERVISOR_CORE_WEBSOCKET) -> AdminCheck:

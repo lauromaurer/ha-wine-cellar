@@ -9,6 +9,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.cellar import LayoutRefused, LocationIn, place_bottle
 from app.db import Database
 from app.wines import UserHeader, WineDetail, WineType, get_wine
 
@@ -42,12 +43,27 @@ class OpenedBottle(BaseModel):
     label_url: str | None
 
 
+# What each event does to the location (ADR 0003). In an UPDATE the right-hand sides
+# read the row as it was, so "opened" copies the place to prev_* and clears it in one go.
+_LOCATION_CHANGE: dict[EventType, str] = {
+    "opened": """prev_rack_id = rack_id, prev_rack_row = rack_row, prev_box_id = box_id,
+                 rack_id = NULL, rack_row = NULL, box_id = NULL""",
+    "put_back": "",  # placed afterwards, if the remembered place still has room
+    "finished": "prev_rack_id = NULL, prev_rack_row = NULL, prev_box_id = NULL",
+}
+
+
 def move_bottle(conn: sqlite3.Connection, bottle_id: int, event: EventType, user: str) -> None:
-    """Move one Bottle to its next state; raise InvalidTransition if it is not allowed."""
+    """Move one Bottle to its next state; raise InvalidTransition if it is not allowed.
+
+    Opening frees the Bottle's place but remembers it; putting back returns it there if
+    that place still has room (otherwise it is not placed); finishing forgets it.
+    """
     start, end = _TRANSITIONS[event]
     opened = event == "opened"
+    location = f"{_LOCATION_CHANGE[event]}," if _LOCATION_CHANGE[event] else ""
     cursor = conn.execute(
-        """UPDATE bottle SET state = ?,
+        f"""UPDATE bottle SET state = ?, {location}
                opened_at = CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE opened_at END,
                opened_by = CASE WHEN ? THEN ? ELSE opened_by END
            WHERE id = ? AND state = ?""",
@@ -55,9 +71,31 @@ def move_bottle(conn: sqlite3.Connection, bottle_id: int, event: EventType, user
     )
     if cursor.rowcount == 0:
         raise InvalidTransition(f"bottle {bottle_id} is not '{start}'")
+    if event == "put_back":
+        _return_to_remembered_place(conn, bottle_id)
     conn.execute(
         "INSERT INTO event (bottle_id, type, by_user) VALUES (?, ?, ?)", (bottle_id, event, user)
     )
+
+
+def _return_to_remembered_place(conn: sqlite3.Connection, bottle_id: int) -> None:
+    row = conn.execute(
+        "SELECT prev_rack_id, prev_rack_row, prev_box_id FROM bottle WHERE id = ?", (bottle_id,)
+    ).fetchone()
+    conn.execute(
+        """UPDATE bottle SET prev_rack_id = NULL, prev_rack_row = NULL, prev_box_id = NULL
+           WHERE id = ?""",
+        (bottle_id,),
+    )
+    if row["prev_rack_id"] is None and row["prev_box_id"] is None:
+        return
+    where = LocationIn(
+        rack_id=row["prev_rack_id"], row=row["prev_rack_row"], box_id=row["prev_box_id"]
+    )
+    try:
+        place_bottle(conn, bottle_id, where)
+    except LayoutRefused:
+        pass  # full, or the Rack got smaller: the Bottle stays not placed
 
 
 def first_cellar_bottle(conn: sqlite3.Connection, wine_id: int) -> int | None:

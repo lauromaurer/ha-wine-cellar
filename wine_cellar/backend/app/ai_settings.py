@@ -6,11 +6,11 @@ like "sk-ant-…1234".
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, StringConstraints
 
 from app.ai import DEFAULT_ANTHROPIC_MODEL, AiConfig, AiService, AiStatus, AnthropicModel, Provider
-from app.users import AdminCheck
+from app.users import AdminCheck, UserIdHeader, require_admin
 
 ApiKey = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
 
@@ -39,10 +39,6 @@ class Me(BaseModel):
     is_admin: bool
 
 
-# Set by Home Assistant's Ingress (trusted: the app only accepts the Supervisor).
-UserIdHeader = Annotated[str | None, Header(alias="X-Remote-User-Id")]
-
-
 def key_hint(key: str) -> str | None:
     if not key:
         return None
@@ -50,12 +46,8 @@ def key_hint(key: str) -> str | None:
 
 
 def build_router(ai: AiService, is_admin: AdminCheck) -> APIRouter:
-    async def require_admin(user_id: UserIdHeader = None) -> None:
-        if not await is_admin(user_id):
-            raise HTTPException(403, "only Home Assistant administrators may do this")
-
     router = APIRouter()
-    admin = APIRouter(prefix="/api/ai-settings", dependencies=[Depends(require_admin)])
+    admin = APIRouter(prefix="/api/ai-settings", dependencies=[Depends(require_admin(is_admin))])
 
     @router.get("/api/me")
     async def me_route(user_id: UserIdHeader = None) -> Me:

@@ -17,6 +17,7 @@ from app.ai import AiService, AiServiceConfig, AiSettingsStore
 from app.ai_settings import build_router as ai_settings_router
 from app.bottles import build_router as bottles_router
 from app.capture import build_router as capture_router
+from app.cellar import build_router as cellar_router
 from app.captures import CaptureReader
 from app.captures import build_router as captures_router
 from app.db import Database
@@ -103,6 +104,7 @@ def create_app(
             else everyone_is_admin
         )
     app.include_router(ai_settings_router(ai, admin_check))
+    app.include_router(cellar_router(db, admin_check))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

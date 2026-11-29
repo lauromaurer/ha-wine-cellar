@@ -65,6 +65,12 @@ class Bottle(BaseModel):
     size_ml: int
     added_at: str
     added_by: str
+    # Where it lies (ADR 0003): a Rack and Row, a Box, or all None = not placed.
+    rack_id: int | None
+    rack_name: str | None
+    rack_row: int | None
+    box_id: int | None
+    box_name: str | None
 
 
 class WineDetail(Wine):
@@ -133,8 +139,10 @@ def get_wine(conn: sqlite3.Connection, wine_id: int) -> WineDetail | None:
     bottles = [
         Bottle.model_validate(dict(b))
         for b in conn.execute(
-            """SELECT id, size_ml, added_at, added_by FROM bottle
-               WHERE wine_id = ? AND state = 'cellar' ORDER BY id""",
+            """SELECT b.id, b.size_ml, b.added_at, b.added_by, b.rack_id, r.name AS rack_name,
+                      b.rack_row, b.box_id, x.name AS box_name
+               FROM bottle b LEFT JOIN rack r ON r.id = b.rack_id LEFT JOIN box x ON x.id = b.box_id
+               WHERE b.wine_id = ? AND b.state = 'cellar' ORDER BY b.id""",
             (wine_id,),
         )
     ]

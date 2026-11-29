@@ -56,16 +56,24 @@ _Avoid_: Reife, maturity, best before
 ## Cellar layout
 
 **Regal / Rack**:
-A wooden rack with a grid of Holes, one Bottle per Hole.
+A wooden rack of numbered Rows, each holding the same number of Bottles. Named by letter (A, B, …).
 _Avoid_: Shelf, Gestell
 
+**Reihe / Row**:
+One numbered row of a Rack (1 at the top), holding up to N Bottles; the finest location the app tracks (ADR 0003).
+_Avoid_: Fach, Ebene, level, shelf
+
 **Loch / Hole**:
-One place in a Rack that holds exactly one Bottle, addressed by row and column.
+One place in a Rack for a single Bottle. Not an addressable location: the app only knows the Row.
 _Avoid_: Slot, Fach, position
 
 **Kiste / Box**:
-A wooden case on the floor holding several Bottles of one Wine.
+A wooden case on the floor holding up to its capacity of Bottles of exactly one Wine, never mixed.
 _Avoid_: Case, Karton, crate
+
+**Nicht platziert / Not placed**:
+A Bottle in the cellar that has no Row or Box yet, e.g. right after Capture.
+_Avoid_: Unassigned, ohne Platz
 
 ## Activities
 
