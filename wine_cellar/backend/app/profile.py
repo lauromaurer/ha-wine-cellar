@@ -45,6 +45,14 @@ class Profile(BaseModel):
     price_chf: PriceRange | None = None
 
 
+class ProfileDraft(BaseModel):
+    """A profile with its Drinking window, e.g. read during capture and saved with the wine."""
+
+    profile: Profile
+    drink_from: int | None = None
+    drink_until: int | None = None
+
+
 @dataclass
 class ProfileOutcome:
     status: AiStatus
@@ -65,7 +73,7 @@ def _year(description: str) -> str:
     return f"{description}. A four-digit year"
 
 
-# What a profile consists of.
+# What a profile consists of; also asked for during capture (see analysis.py).
 TASTE_FIELDS: dict[str, str] = {
     "body": _scale("Body, 1 = very light, 5 = very full"),
     "acidity": _scale("Acidity, 1 = low, 5 = very high"),
@@ -192,3 +200,10 @@ def tidy_profile(data: dict[str, Any]) -> ProfileOutcome:
         return ProfileOutcome(status="failed", wine_fields=wine_fields)
     return ProfileOutcome("ok", profile, drink_from, drink_until, wine_fields)
 
+
+def as_draft(outcome: ProfileOutcome) -> ProfileDraft | None:
+    if outcome.profile is None:
+        return None
+    return ProfileDraft(
+        profile=outcome.profile, drink_from=outcome.drink_from, drink_until=outcome.drink_until
+    )

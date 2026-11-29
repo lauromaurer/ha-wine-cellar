@@ -9,6 +9,19 @@ Open the app from the sidebar (**Weinkeller**). Every Home Assistant user can op
 | `ai_daily_limit` | Maximum AI calls per day (label reading, profiles, system check). When reached, the app keeps working without AI. `0` turns AI off. Default 30. |
 | `ai_task_entity` | AI Task entity used for AI features, e.g. `ai_task.claude_ai_task`. Leave empty if Home Assistant has exactly one AI Task entity; with several, choose one here. |
 
+## AI settings (administrators only)
+
+Open **⚙ KI-Einstellungen / AI settings** at the bottom of the app (shown to Home Assistant
+administrators only):
+
+- **Home Assistant AI Task**: uses the AI set up in Home Assistant (option `ai_task_entity`).
+- **Anthropic (own API key)**: talks to Claude directly with a key just for this app, so its
+  costs are visible separately. Create the key at console.anthropic.com → API Keys and paste
+  it here. The key is stored in the app's data folder (included in Home Assistant backups)
+  and never shown again in full.
+- **Model**: Claude Haiku 5.5 (default, cheapest), Sonnet 5.5 or Opus 5.5.
+- **Test connection** makes one small AI call with the saved settings.
+
 ## System check
 
 The start page has a **System check** button. It verifies:

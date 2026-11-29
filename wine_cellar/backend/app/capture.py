@@ -13,6 +13,7 @@ from app.ai import AiService, AiStatus
 from app.analysis import analyse_labels
 from app.db import Database
 from app.labels import InvalidLabel, LabelStore
+from app.profile import ProfileDraft
 from app.wines import WineDetail, fill_empty_fields, get_wine, label_files
 
 
@@ -27,6 +28,7 @@ class ReadRequest(BaseModel):
 class LabelReadResult(BaseModel):
     status: AiStatus
     fields: dict[str, Any]  # suggested Wine fields; may be empty
+    profile: ProfileDraft | None  # pass back as `profile` when saving the wine
     detail: str
 
 
@@ -63,6 +65,7 @@ def build_router(ai: AiService, labels: LabelStore, db: Database) -> APIRouter:
         return LabelReadResult(
             status=analysis.status,
             fields=analysis.fields,
+            profile=analysis.profile,
             detail=analysis.detail,
         )
 

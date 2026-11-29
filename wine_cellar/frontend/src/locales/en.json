@@ -127,5 +127,7 @@
   "settings.saved": "Saved.",
   "settings.test": "Test connection",
   "settings.test.ok": "The AI answers.",
-  "settings.usage": "Today {calls} of {limit} AI calls used (daily limit in the app's configuration)."
+  "settings.usage": "Today {calls} of {limit} AI calls used (daily limit in the app's configuration).",
+  "capture.analysing": "Reading the label and writing the profile …",
+  "capture.analysingHint": "This can take up to a minute."
 }

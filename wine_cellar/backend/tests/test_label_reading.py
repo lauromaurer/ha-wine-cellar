@@ -200,14 +200,32 @@ def test_reading_unknown_drafts_is_rejected(tmp_path: Path) -> None:
 
     assert response.status_code == 422
 
-def test_capture_reading_asks_only_for_label_fields(tmp_path: Path) -> None:
-    """Asking for the profile in the same call made it hang on the real HA."""
-    ha = label_reader()
+def test_one_ai_call_reads_the_labels_and_writes_the_profile(tmp_path: Path) -> None:
+    from tests.test_profiles import AI_PROFILE
+
+    ha = FakeHomeAssistant(task_answers={LABEL_TASK: AI_READING | AI_PROFILE})
     client = ha_client(in_ha(tmp_path), ha)
+    front, back = upload_draft(client, JPEG), upload_draft(client, OTHER_JPEG)
 
-    read(client, upload_draft(client))
+    result = read(client, front, back)
 
-    (call,) = ha.ai_calls(LABEL_TASK)
-    assert set(call["structure"]) == {
-        "producer", "name", "vintage", "type", "country", "region", "grapes",
-    }
+    assert result["fields"]["producer"] == "Weingut Bründlmayer"
+    assert result["profile"]["profile"]["summary"]["en"] == "Firm Sangiovese with fresh acidity."
+    assert (result["profile"]["drink_from"], result["profile"]["drink_until"]) == (2023, 2032)
+    (call,) = ha.ai_calls()
+    assert all(field["required"] for field in call["structure"].values())
+
+
+def test_saving_with_the_read_profile_needs_no_second_ai_call(tmp_path: Path) -> None:
+    from tests.test_profiles import AI_PROFILE
+
+    ha = FakeHomeAssistant(task_answers={LABEL_TASK: AI_READING | AI_PROFILE})
+    client = ha_client(in_ha(tmp_path), ha)
+    reading = read(client, upload_draft(client))
+
+    wine = client.post("/api/wines", json=CHIANTI | {"profile": reading["profile"]}).json()
+
+    assert wine["profile_status"] == "ok"
+    assert wine["profile"]["acidity"] == 4
+    assert wine["drink_until"] == 2032
+    assert len(ha.ai_calls()) == 1

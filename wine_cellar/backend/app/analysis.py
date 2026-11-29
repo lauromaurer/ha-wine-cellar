@@ -1,8 +1,9 @@
 """Label analysis during capture: one AI call reads the label photos (front,
-optionally back) into Wine fields.
+optionally back) into Wine fields AND writes the wine's profile, so the user sees
+everything in one overview before saving.
 
-The profile is deliberately NOT part of this call: asking for both at once made the
-call hang on the real Home Assistant (beta 4). Profiles are written on request.
+Beta 4 tried this with optional fields and the schema was "too complex" for
+Anthropic's structured outputs; every field is required now (see ai.py).
 """
 
 import re
@@ -11,6 +12,7 @@ from typing import Any
 
 from app.ai import AiImage, AiService, AiStatus
 from app.labels import LABELS_SUBDIR
+from app.profile import TASTE_FIELDS, ProfileDraft, as_draft, tidy_profile
 
 TASK_NAME = "wine cellar label reading"
 
@@ -19,11 +21,12 @@ TASK_NAME = "wine cellar label reading"
 class LabelAnalysis:
     status: AiStatus
     fields: dict[str, Any]  # suggested Wine fields; may be empty
+    profile: ProfileDraft | None
     detail: str
 
 
 async def analyse_labels(ai: AiService, label_files: list[str], lang: str) -> LabelAnalysis:
-    """Read label photos (files in the labels folder) into Wine fields."""
+    """Read label photos (files in the labels folder) into Wine fields and a profile."""
     language = "German" if lang == "de" else "English"
     result = await ai.generate(
         task_name=TASK_NAME,
@@ -34,14 +37,20 @@ async def analyse_labels(ai: AiService, label_files: list[str], lang: str) -> La
             "producer (e.g. Chianti Classico: Sangiovese). Likewise infer country and region "
             "from the appellation. Leave other label fields empty if they are not on the label. "
             f"Write country and region names in {language}. "
-            "type must be one of: red, white, rose, sparkling, sweet."
+            "type must be one of: red, white, rose, sparkling, sweet. "
+            "Then write a short tasting profile of this wine: if you do not know this exact "
+            "wine, describe the typical style of its producer, appellation and grapes. "
+            "Estimate the drinking window from vintage, type and style, and a rough typical "
+            "retail price range in Switzerland. Answer every field; use an empty text for "
+            "anything you cannot tell."
         ),
-        fields=LABEL_FIELDS,
+        fields=LABEL_FIELDS | TASTE_FIELDS,
         images=[AiImage(f"{LABELS_SUBDIR}/{name}", "image/jpeg") for name in label_files],
     )
     if result.status != "ok":
-        return LabelAnalysis(result.status, {}, result.detail)
-    return LabelAnalysis("ok", tidy_label_reading(result.data), "")
+        return LabelAnalysis(result.status, {}, None, result.detail)
+    profile = as_draft(tidy_profile(result.data))
+    return LabelAnalysis("ok", tidy_label_reading(result.data), profile, "")
 # What the label says (and what the appellation implies). Empty text = unknown.
 LABEL_FIELDS: dict[str, str] = {
     "producer": "Producer, winery or château",
