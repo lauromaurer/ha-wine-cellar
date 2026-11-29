@@ -251,5 +251,10 @@
   "error.box_too_small": "In der Kiste liegen mehr Flaschen, als neu hineinpassen.",
   "error.rack_name_taken": "Es gibt schon ein Regal mit diesem Namen.",
   "error.box_name_taken": "Es gibt schon eine Kiste mit diesem Namen.",
-  "error.generic": "Das hat nicht geklappt. Bitte nochmals versuchen."
+  "error.generic": "Das hat nicht geklappt. Bitte nochmals versuchen.",
+  "nav.drunk": "Ausgetrunken",
+  "drunk.title": "Ausgetrunkene Flaschen",
+  "drunk.empty": "Noch keine Flasche ausgetrunken.",
+  "drunk.when": "Ausgetrunken am {when} von {user}",
+  "drunk.whenNoUser": "Ausgetrunken am {when}"
 }

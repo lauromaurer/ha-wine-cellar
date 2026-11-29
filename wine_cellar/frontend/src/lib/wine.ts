@@ -1,4 +1,5 @@
 import type { WineType } from "./api";
+import { i18n } from "./i18n.svelte";
 
 export const WINE_TYPES: WineType[] = ["red", "white", "rose", "sparkling", "sweet"];
 
@@ -20,4 +21,12 @@ export function bottleSummary(sizes: number[]): string {
     .sort(([a], [b]) => a - b)
     .map(([size, count]) => `${count} × ${formatSize(size)}`)
     .join(", ");
+}
+
+/** SQLite stores UTC "YYYY-MM-DD HH:MM:SS"; show it as local date and time. */
+export function formatWhen(utc: string): string {
+  return new Date(utc.replace(" ", "T") + "Z").toLocaleString(`${i18n.lang}-CH`, {
+    dateStyle: "short",
+    timeStyle: "short",
+  });
 }

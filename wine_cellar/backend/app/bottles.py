@@ -43,6 +43,21 @@ class OpenedBottle(BaseModel):
     label_url: str | None
 
 
+class DrunkBottle(BaseModel):
+    """A finished Bottle with what the Drunk tab shows of its Wine."""
+
+    id: int
+    wine_id: int
+    size_ml: int
+    finished_at: str
+    finished_by: str
+    producer: str
+    name: str
+    vintage: int | None
+    type: WineType
+    label_url: str | None
+
+
 # What each event does to the location (ADR 0003). In an UPDATE the right-hand sides
 # read the row as it was, so "opened" copies the place to prev_* and clears it in one go.
 _LOCATION_CHANGE: dict[EventType, str] = {
@@ -125,6 +140,25 @@ def list_opened(conn: sqlite3.Connection) -> list[OpenedBottle]:
     return result
 
 
+def list_drunk(conn: sqlite3.Connection) -> list[DrunkBottle]:
+    """Finished Bottles, newest first; when and by whom comes from the 'finished' Event."""
+    rows = conn.execute(
+        """SELECT b.id, b.wine_id, b.size_ml, e.at AS finished_at, e.by_user AS finished_by,
+                  w.producer, w.name, w.vintage, w.type, w.label_image
+           FROM bottle b
+           JOIN wine w ON w.id = b.wine_id
+           JOIN event e ON e.id = (SELECT MAX(id) FROM event
+                                   WHERE bottle_id = b.id AND type = 'finished')
+           WHERE b.state = 'drunk' ORDER BY e.id DESC"""
+    )
+    result = []
+    for row in rows:
+        data = dict(row)
+        data["label_url"] = label_url(data["wine_id"], data.pop("label_image"))
+        result.append(DrunkBottle.model_validate(data))
+    return result
+
+
 def build_router(db: Database) -> APIRouter:
     router = APIRouter(prefix="/api")
 
@@ -146,6 +180,11 @@ def build_router(db: Database) -> APIRouter:
     def opened_route() -> list[OpenedBottle]:
         with db.connect() as conn:
             return list_opened(conn)
+
+    @router.get("/bottles/drunk")
+    def drunk_route() -> list[DrunkBottle]:
+        with db.connect() as conn:
+            return list_drunk(conn)
 
     def bottle_action(bottle_id: int, event: EventType, user: str) -> list[OpenedBottle]:
         with db.connect() as conn:

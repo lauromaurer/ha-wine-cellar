@@ -251,5 +251,10 @@
   "error.box_too_small": "The box holds more bottles than would fit.",
   "error.rack_name_taken": "There is already a rack with this name.",
   "error.box_name_taken": "There is already a box with this name.",
-  "error.generic": "That did not work. Please try again."
+  "error.generic": "That did not work. Please try again.",
+  "nav.drunk": "Drunk",
+  "drunk.title": "Drunk bottles",
+  "drunk.empty": "No bottle finished yet.",
+  "drunk.when": "Finished {when} by {user}",
+  "drunk.whenNoUser": "Finished {when}"
 }

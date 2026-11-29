@@ -85,6 +85,20 @@ export interface OpenedBottle {
   label_url: string | null;
 }
 
+/** A drunk (finished) Bottle with what the Drunk tab shows of its Wine. */
+export interface DrunkBottle {
+  id: number;
+  wine_id: number;
+  size_ml: number;
+  finished_at: string;
+  finished_by: string;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  type: WineType;
+  label_url: string | null;
+}
+
 /** A Rack (see GLOSSARY.md): numbered Rows from 1 at the top, each for `per_row` Bottles. */
 export interface Rack {
   id: number;
@@ -315,6 +329,7 @@ export const api = {
   openBottle: (wineId: number) =>
     request<WineDetail>(`api/wines/${wineId}/open`, { method: "POST" }),
   listOpened: () => request<OpenedBottle[]>("api/bottles/opened"),
+  listDrunk: () => request<DrunkBottle[]>("api/bottles/drunk"),
   putBack: (bottleId: number) =>
     request<OpenedBottle[]>(`api/bottles/${bottleId}/put-back`, { method: "POST" }),
   finishBottle: (bottleId: number) =>

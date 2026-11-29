@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { i18n, t } from "../lib/i18n.svelte";
+  import BottleLine from "../lib/BottleLine.svelte";
+  import { t } from "../lib/i18n.svelte";
   import { moveOpened, opened, refreshOpened } from "../lib/opened.svelte";
-  import TypeDot from "../lib/TypeDot.svelte";
-  import { formatSize } from "../lib/wine";
+  import { formatWhen } from "../lib/wine";
 
   // App.svelte reloads the list on every page change, this page included.
   let busy = $state<number | null>(null);
@@ -22,13 +22,6 @@
     }
   }
 
-  // SQLite stores UTC "YYYY-MM-DD HH:MM:SS".
-  function formatWhen(utc: string): string {
-    return new Date(utc.replace(" ", "T") + "Z").toLocaleString(`${i18n.lang}-CH`, {
-      dateStyle: "short",
-      timeStyle: "short",
-    });
-  }
 </script>
 
 <h2 class="page-title">{t("opened.title")}</h2>
@@ -44,25 +37,12 @@
   <ul class="bottles">
     {#each opened.bottles as bottle (bottle.id)}
       <li>
-        <a class="wine" href="#/wine/{bottle.wine_id}">
-          {#if bottle.label_url}
-            <span class="thumb">
-              <img src={bottle.label_url} alt="" loading="lazy" decoding="async" />
-              <span class="badge"><TypeDot type={bottle.type} size={14} /></span>
-            </span>
-          {:else}
-            <span class="thumb none"><TypeDot type={bottle.type} size={18} /></span>
-          {/if}
-          <span class="text">
-            <strong>{bottle.producer}</strong>
-            <span>{[bottle.name, bottle.vintage].filter(Boolean).join(" ")} · {formatSize(bottle.size_ml)}</span>
-            <small class="muted">
-              {bottle.opened_by
-                ? t("opened.when", { when: formatWhen(bottle.opened_at), user: bottle.opened_by })
-                : t("opened.whenNoUser", { when: formatWhen(bottle.opened_at) })}
-            </small>
-          </span>
-        </a>
+        <BottleLine
+          {bottle}
+          note={bottle.opened_by
+            ? t("opened.when", { when: formatWhen(bottle.opened_at), user: bottle.opened_by })
+            : t("opened.whenNoUser", { when: formatWhen(bottle.opened_at) })}
+        />
         <div class="actions">
           <button onclick={() => move(bottle.id, "putBack")} disabled={busy !== null}>
             ↩ {t("opened.putBack")}
@@ -84,12 +64,6 @@
     display: grid; gap: 12px; padding: 14px 16px;
     background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
   }
-  .wine { display: flex; align-items: center; gap: 14px; color: inherit; text-decoration: none; min-width: 0; }
-  .thumb { position: relative; width: 48px; height: 48px; flex: none; display: grid; place-items: center; }
-  .thumb img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
-  .badge { position: absolute; right: -4px; bottom: -4px; display: flex; border: 2px solid var(--surface); border-radius: 50%; }
-  .text { display: grid; flex: 1; min-width: 0; }
-  .text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   /* iPad landscape: actions beside the wine, not below it. */
   @media (min-width: 640px) {

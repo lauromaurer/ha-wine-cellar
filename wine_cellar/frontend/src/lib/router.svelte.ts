@@ -6,6 +6,7 @@ export type Route =
   | { name: "cellar" }
   | { name: "cellarSetup" }
   | { name: "opened" }
+  | { name: "drunk" }
   | { name: "add" }
   | { name: "wine"; id: number }
   | { name: "edit"; id: number }
@@ -20,6 +21,7 @@ function parse(hash: string): Route {
   const id = Number(parts[1]);
   if (parts[0] === "add") return { name: "add" };
   if (parts[0] === "opened") return { name: "opened" };
+  if (parts[0] === "drunk") return { name: "drunk" };
   if (parts[0] === "cellar") return parts[1] === "setup" ? { name: "cellarSetup" } : { name: "cellar" };
   if (parts[0] === "system") return { name: "system" };
   if (parts[0] === "settings") return { name: "settings" };
@@ -34,12 +36,13 @@ function parse(hash: string): Route {
 }
 
 /** The top-level areas shown as tabs. Sub-pages (wine, capture, settings ...) have none. */
-export type Tab = "cellar" | "wines" | "opened";
+export type Tab = "cellar" | "wines" | "opened" | "drunk";
 
 function tabOf(route: Route): Tab | null {
   if (route.name === "cellar" || route.name === "cellarSetup") return "cellar";
   if (route.name === "list") return "wines";
   if (route.name === "opened") return "opened";
+  if (route.name === "drunk") return "drunk";
   return null;
 }
 

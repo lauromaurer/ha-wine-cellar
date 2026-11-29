@@ -8,6 +8,7 @@
   import CaptureReview from "./routes/CaptureReview.svelte";
   import Cellar from "./routes/Cellar.svelte";
   import CellarSetup from "./routes/CellarSetup.svelte";
+  import DrunkList from "./routes/DrunkList.svelte";
   import OpenedList from "./routes/OpenedList.svelte";
   import QuickCapture from "./routes/QuickCapture.svelte";
   import SystemCheck from "./routes/SystemCheck.svelte";
@@ -24,7 +25,7 @@
 
   const route = $derived(router.route);
   /** Top-level pages (tabs) get the add button; sub-pages get a back button. */
-  const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened");
+  const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened" || route.name === "drunk");
 
   // Keep the Opened badge current: bottles may be opened on another device.
   $effect(() => {
@@ -66,6 +67,7 @@
       {t("nav.opened")}
       {#if opened.bottles.length}<span class="count">{opened.bottles.length}</span>{/if}
     </a>
+    <a href="#/drunk" aria-current={router.tab === "drunk" ? "page" : undefined}>{t("nav.drunk")}</a>
   </nav>
 
   {#if route.name === "cellar"}
@@ -76,6 +78,8 @@
     <WineList />
   {:else if route.name === "opened"}
     <OpenedList />
+  {:else if route.name === "drunk"}
+    <DrunkList />
   {:else if route.name === "add"}
     <WineForm />
   {:else if route.name === "edit"}
