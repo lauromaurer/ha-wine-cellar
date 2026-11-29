@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.ai import AiService, AiServiceConfig, AiSettingsStore
 from app.ai_settings import build_router as ai_settings_router
+from app.bottles import build_router as bottles_router
 from app.capture import build_router as capture_router
 from app.captures import CaptureReader
 from app.captures import build_router as captures_router
@@ -91,6 +92,7 @@ def create_app(
     with db.connect() as conn:
         reset_pending_profiles(conn)
     app.include_router(wines_router(db, labels, ai))
+    app.include_router(bottles_router(db))
     app.include_router(capture_router(ai, labels, db))
     reader = CaptureReader(db, ai)
     app.include_router(captures_router(db, labels, reader))

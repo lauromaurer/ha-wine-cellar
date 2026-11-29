@@ -49,7 +49,8 @@ class WineCreate(WineFields):
 
 class Wine(WineFields):
     id: int
-    bottle_count: int
+    bottle_count: int  # Bottles in the cellar only (not opened, not drunk)
+    opened_count: int
     created_at: str
     label_url: str | None  # relative URL of the label photo, None = no photo yet
     back_label_url: str | None
@@ -67,13 +68,15 @@ class Bottle(BaseModel):
 
 
 class WineDetail(Wine):
-    bottles: list[Bottle]
+    bottles: list[Bottle]  # in the cellar only
 
 
 _WINE_COLUMNS = "producer, name, vintage, type, country, region, grapes, price, notes"
 
 _SELECT_WINES = """
-    SELECT w.*, COUNT(b.id) AS bottle_count
+    SELECT w.*,
+           COUNT(b.id) FILTER (WHERE b.state = 'cellar') AS bottle_count,
+           COUNT(b.id) FILTER (WHERE b.state = 'opened') AS opened_count
     FROM wine w LEFT JOIN bottle b ON b.wine_id = w.id
 """
 
@@ -117,7 +120,9 @@ def list_wines(conn: sqlite3.Connection, q: str = "", wine_type: str | None = No
     sql = _SELECT_WINES
     if where:
         sql += " WHERE " + " AND ".join(where)
-    sql += " GROUP BY w.id ORDER BY w.producer COLLATE NOCASE, w.name COLLATE NOCASE, w.vintage"
+    # Wines whose bottles are all drunk stay in the database (ratings later), not in the list.
+    sql += " GROUP BY w.id HAVING bottle_count + opened_count > 0"
+    sql += " ORDER BY w.producer COLLATE NOCASE, w.name COLLATE NOCASE, w.vintage"
     return [_to_wine(r) for r in conn.execute(sql, params)]
 
 
@@ -128,7 +133,8 @@ def get_wine(conn: sqlite3.Connection, wine_id: int) -> WineDetail | None:
     bottles = [
         Bottle.model_validate(dict(b))
         for b in conn.execute(
-            "SELECT id, size_ml, added_at, added_by FROM bottle WHERE wine_id = ? ORDER BY id",
+            """SELECT id, size_ml, added_at, added_by FROM bottle
+               WHERE wine_id = ? AND state = 'cellar' ORDER BY id""",
             (wine_id,),
         )
     ]

@@ -13,6 +13,18 @@ _Avoid_: Artikel, item, product, entry
 One physical bottle of a Wine in the cellar, with its own size. A Wine has zero or more Bottles.
 _Avoid_: Stück, unit, quantity, stock
 
+**Im Keller / In cellar**:
+The state of a Bottle that is lying in the cellar, unopened. Only these Bottles count towards a Wine's Bottle count.
+_Avoid_: Vorrat, in stock, available
+
+**Geöffnet / Opened**:
+The state of a Bottle that has been opened but not finished. It can be put back (Zurücklegen / Put back) into the cellar, e.g. when the wine was chosen but not drunk, or finished.
+_Avoid_: Angebrochen, in use, active
+
+**Getrunken / Drunk**:
+The state of a finished Bottle (Ausgetrunken / Finished). It no longer counts anywhere, but stays in the database so its Wine can be rated later.
+_Avoid_: Konsumiert, consumed, deleted, removed
+
 **Flaschengrösse / Bottle size**:
 The volume of one Bottle (e.g. 0.375 l, 0.75 l, 1.5 l). Belongs to the Bottle, not to the Wine.
 _Avoid_: Format, volume
@@ -74,7 +86,7 @@ A captured wine that already exists in the cellar (same producer, name and vinta
 _Avoid_: Match, copy
 
 **Ereignis / Event**:
-A record that something happened to a Bottle (added, drunk), with when and by which household member.
+A record that something happened to a Bottle (opened, put back, finished), with when and by which household member.
 _Avoid_: Log, history entry, transaction
 
 **KI-Aufruf / AI call**:
