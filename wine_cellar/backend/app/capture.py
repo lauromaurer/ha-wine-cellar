@@ -1,9 +1,13 @@
-"""Capture with AI: read a label photo before the wine is saved."""
+"""Capture with AI: photos are stored first, then read together in one AI call.
+
+Step 1 (no cost): POST /api/labels/drafts per photo (front, optionally back).
+Step 2 (one AI call): POST /api/labels/read with all drafts of the bottle.
+"""
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Request
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 
 from app.ai import AiService, AiStatus
 from app.db import Database
@@ -11,9 +15,16 @@ from app.labels import InvalidLabel, LabelStore
 from app.wines import WineDetail, fill_empty_fields, get_wine, label_files
 
 
+class DraftOut(BaseModel):
+    draft: str  # pass back as `draft_label` / `draft_back_label` when saving the wine
+
+
+class ReadRequest(BaseModel):
+    drafts: list[str] = Field(min_length=1, max_length=2)  # front first, then back
+
+
 class LabelReadResult(BaseModel):
     status: AiStatus
-    draft: str  # pass back as `draft_label` when saving the wine
     fields: dict[str, Any]  # suggested Wine fields; may be empty
     detail: str
 
@@ -34,25 +45,21 @@ async def jpeg_body(request: Request) -> bytes:
 def build_router(ai: AiService, labels: LabelStore, db: Database) -> APIRouter:
     router = APIRouter()
 
-    @router.post("/api/labels/read")
-    async def read_route(
-        request: Request,
-        lang: Literal["de", "en"] = "de",
-        with_draft: str | None = Query(default=None, alias="with", max_length=64),
-    ) -> LabelReadResult:
-        """Store the photo as a draft and let the AI read it. Never fails because of the AI.
-
-        `with`: an earlier draft of the same bottle (the front label), read together with this one.
-        """
+    @router.post("/api/labels/drafts", status_code=201)
+    async def draft_route(request: Request) -> DraftOut:
+        """Store a capture photo before its wine exists. No AI call."""
         try:
-            draft = labels.save_draft(await jpeg_body(request))
+            return DraftOut(draft=labels.save_draft(await jpeg_body(request)))
         except InvalidLabel as err:
             raise HTTPException(422, str(err)) from err
-        photos = [with_draft, draft] if with_draft and labels.is_draft(with_draft) else [draft]
-        result = await ai.read_label(photos, lang)
-        return LabelReadResult(
-            status=result.status, draft=draft, fields=result.data, detail=result.detail
-        )
+
+    @router.post("/api/labels/read")
+    async def read_route(body: ReadRequest, lang: Literal["de", "en"] = "de") -> LabelReadResult:
+        """Read all photos of one bottle in a single AI call. Never fails because of the AI."""
+        if not all(labels.is_draft(name) for name in body.drafts):
+            raise HTTPException(422, "unknown draft")
+        result = await ai.read_label(body.drafts, lang)
+        return LabelReadResult(status=result.status, fields=result.data, detail=result.detail)
 
     @router.post("/api/wines/{wine_id}/label/read")
     async def fill_route(wine_id: int, lang: Literal["de", "en"] = "de") -> FillResult:

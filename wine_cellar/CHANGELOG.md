@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0b3 (beta)
+
+- Fix: wine profiles failed on Home Assistant (number fields in the AI answer schema);
+  all AI answer fields are now text and checked by the app
+- Failed AI calls are written to the app's log with the reason
+- Capture: photograph front, optionally back, then one AI call reads both
+- Label reading infers typical grapes, country and region from the appellation
+- Profile shows a rough typical price range (AI estimate, CHF)
+
 ## 0.2.0b2 (beta)
 
 - Back label: optional second photo, read together with the front label

@@ -5,6 +5,7 @@ Callers get a result with a status, never an exception: the app must keep
 working when the AI is off, over its limit, or wrong.
 """
 
+import logging
 import re
 import sqlite3
 from collections.abc import Callable
@@ -17,6 +18,9 @@ from app.ha import HomeAssistantClient, HomeAssistantError
 from app.labels import LABELS_SUBDIR
 
 AiStatus = Literal["ok", "limit", "failed", "unavailable"]
+
+# Warnings appear in the app's Log tab in Home Assistant.
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -100,6 +104,18 @@ class AiService:
         structure: dict[str, Any],
         attachments: list[dict[str, str]] | None = None,
     ) -> AiResult:
+        result = await self._generate(task_name, instructions, structure, attachments)
+        if result.status != "ok":
+            logger.warning("AI call %r: %s (%s)", task_name, result.status, result.detail)
+        return result
+
+    async def _generate(
+        self,
+        task_name: str,
+        instructions: str,
+        structure: dict[str, Any],
+        attachments: list[dict[str, str]] | None,
+    ) -> AiResult:
         ha = self._ha_factory()
         if ha is None:
             return AiResult("unavailable", detail="not running inside Home Assistant")
@@ -130,8 +146,10 @@ class AiService:
             instructions=(
                 "The attached photos show the labels of one wine bottle (front, and maybe back). "
                 "Read what is printed on them. "
-                "Leave a field empty if it is not on the label and cannot be inferred with "
-                f"certainty. Write country and region names in {language}. "
+                "If the grapes are not printed, give the typical grapes of this appellation or "
+                "producer (e.g. Chianti Classico: Sangiovese). Likewise infer country and region "
+                "from the appellation. Leave other fields empty if they are not on the label. "
+                f"Write country and region names in {language}. "
                 "type must be one of: red, white, rose, sparkling, sweet."
             ),
             structure=LABEL_STRUCTURE,
@@ -159,7 +177,7 @@ LABEL_STRUCTURE: dict[str, Any] = {
     "type": _text("One of: red, white, rose, sparkling, sweet"),
     "country": _text("Country of origin"),
     "region": _text("Wine region"),
-    "grapes": _text("Grape varieties, comma separated"),
+    "grapes": _text("Grape varieties, comma separated; typical ones for the appellation if not printed"),
 }
 
 # --- Tidying the AI's answer -----------------------------------------------

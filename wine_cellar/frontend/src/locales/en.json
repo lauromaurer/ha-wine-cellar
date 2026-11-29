@@ -58,7 +58,7 @@
   "capture.reading": "Reading label …",
   "capture.ai.ok": "Read from the label. Please check.",
   "capture.ai.limit": "Daily AI limit reached. Please fill in by hand.",
-  "capture.ai.failed": "The label could not be read. Please fill in by hand.",
+  "capture.ai.failed": "The label could not be read (see the app's log). Please fill in by hand.",
   "capture.ai.unavailable": "AI is not available. Please fill in by hand.",
   "capture.ai.upload-failed": "The photo could not be uploaded. Please fill in by hand.",
   "fill.button": "Read label and fill empty fields",
@@ -100,8 +100,12 @@
   "profile.food": "Goes with",
   "profile.again": "Write the profile again",
   "profile.create": "Write profile",
-  "profile.status.failed": "The profile could not be written.",
+  "profile.status.failed": "The profile could not be written. See the app's log for details.",
   "profile.status.limit": "Daily AI limit reached. Try again tomorrow.",
   "profile.status.unavailable": "AI is not available.",
-  "profile.status.pending": "Writing the profile …"
+  "profile.status.pending": "Writing the profile …",
+  "capture.backHint": "More on the back? Photograph the back label first; the AI then reads both together.",
+  "capture.readNow": "Read now",
+  "profile.price": "Typical price",
+  "profile.estimate": "AI estimate"
 }

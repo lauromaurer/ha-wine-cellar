@@ -22,32 +22,61 @@
   let failed = $state(false);
   let saved = $state<WineDetail | null>(null);
 
-  // Capture starts with the label photo; editing goes straight to the form.
-  // The component is re-created per wine ({#key} in App), so the initial wineId is enough.
-  let step = $state<"photo" | "reading" | "form">(untrack(() => wineId) === undefined ? "photo" : "form");
+  // Capture: front photo → (optional back photo) → one AI call → form.
+  // Editing goes straight to the form. The component is re-created per wine
+  // ({#key} in App), so the initial wineId is enough.
+  type Step = "photo" | "front" | "reading" | "form";
+  let step = $state<Step>(untrack(() => wineId) === undefined ? "photo" : "form");
   let camera: HTMLInputElement;
   let backCamera: HTMLInputElement;
   let photoUrl = $state<string | null>(null);
   let backPhotoUrl = $state<string | null>(null);
   let draft = $state<string | null>(null);
   let backDraft = $state<string | null>(null);
-  let readingBack = $state(false);
   let aiStatus = $state<AiStatus | "upload-failed" | null>(null);
 
   function openCamera(): void {
     camera.click();
   }
 
-  async function readPhoto(): Promise<void> {
-    const file = camera.files?.[0];
-    camera.value = "";
-    if (!file) return;
+  /** Shrink and store a photo; returns its preview URL and draft name. */
+  async function store(input: HTMLInputElement): Promise<{ url: string; draft: string } | null> {
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return null;
+    const jpeg = await toLabelJpeg(file);
+    return { url: URL.createObjectURL(jpeg), draft: await api.uploadDraft(jpeg) };
+  }
+
+  async function takeFront(): Promise<void> {
+    try {
+      const photo = await store(camera);
+      if (!photo) return;
+      ({ url: photoUrl, draft } = photo);
+      step = "front";
+    } catch {
+      aiStatus = "upload-failed";
+      step = "form";
+    }
+  }
+
+  async function takeBack(): Promise<void> {
+    try {
+      const photo = await store(backCamera);
+      if (!photo) return;
+      ({ url: backPhotoUrl, draft: backDraft } = photo);
+    } catch {
+      aiStatus = "upload-failed";
+    }
+    await readLabels();
+  }
+
+  /** One AI call for all photos of the bottle; fills the form, never blocks it. */
+  async function readLabels(): Promise<void> {
+    const drafts = [draft, backDraft].filter((d): d is string => d !== null);
     step = "reading";
     try {
-      const jpeg = await toLabelJpeg(file);
-      photoUrl = URL.createObjectURL(jpeg);
-      const reading = await api.readLabel(jpeg, i18n.lang);
-      draft = reading.draft;
+      const reading = await api.readLabels(drafts, i18n.lang);
       aiStatus = reading.status;
       const f = reading.fields;
       form = {
@@ -61,39 +90,9 @@
         grapes: f.grapes?.join(", ") ?? form.grapes,
       };
     } catch {
-      aiStatus = "upload-failed";
+      aiStatus = aiStatus ?? "failed";
     }
     step = "form";
-  }
-
-  /** Back label: read together with the front; fills only fields that are still empty. */
-  async function readBackPhoto(): Promise<void> {
-    const file = backCamera.files?.[0];
-    backCamera.value = "";
-    if (!file) return;
-    readingBack = true;
-    try {
-      const jpeg = await toLabelJpeg(file);
-      backPhotoUrl = URL.createObjectURL(jpeg);
-      const reading = await api.readLabel(jpeg, i18n.lang, draft);
-      backDraft = reading.draft;
-      aiStatus = reading.status;
-      const f = reading.fields;
-      const keep = (current: string, found: string | undefined) => current.trim() || found || "";
-      form = {
-        ...form,
-        producer: keep(form.producer, f.producer),
-        name: keep(form.name, f.name),
-        vintage: keep(form.vintage, f.vintage?.toString()),
-        country: keep(form.country, f.country),
-        region: keep(form.region, f.region),
-        grapes: keep(form.grapes, f.grapes?.join(", ")),
-      };
-    } catch {
-      aiStatus = "upload-failed";
-    } finally {
-      readingBack = false;
-    }
   }
 
   $effect(() => {
@@ -158,8 +157,8 @@
 </script>
 
 <!-- capture="environment" opens the rear camera directly on phones. -->
-<input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={readPhoto} />
-<input bind:this={backCamera} type="file" accept="image/*" capture="environment" hidden onchange={readBackPhoto} />
+<input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={takeFront} />
+<input bind:this={backCamera} type="file" accept="image/*" capture="environment" hidden onchange={takeBack} />
 
 {#if step === "photo"}
   <section class="card start">
@@ -171,9 +170,19 @@
     <p class="muted">{t("capture.photoHint")}</p>
     <button onclick={() => (step = "form")}>{t("capture.withoutPhoto")}</button>
   </section>
+{:else if step === "front"}
+  <section class="card start">
+    {#if photoUrl}<img class="preview" src={photoUrl} alt="" />{/if}
+    <p class="muted">{t("capture.backHint")}</p>
+    <button class="back-label" onclick={() => backCamera.click()}>+ {t("capture.backLabel")}</button>
+    <button class="primary" onclick={readLabels}>{t("capture.readNow")}</button>
+  </section>
 {:else if step === "reading"}
   <section class="card start" aria-live="polite">
-    {#if photoUrl}<img class="preview" src={photoUrl} alt="" />{/if}
+    <div class="photos">
+      {#if photoUrl}<img class="preview" src={photoUrl} alt="" />{/if}
+      {#if backPhotoUrl}<img class="preview" src={backPhotoUrl} alt="" />{/if}
+    </div>
     <p class="big">{t("capture.reading")}</p>
   </section>
 {:else if saved}
@@ -192,11 +201,6 @@
         <img class="preview" src={photoUrl} alt="" />
         {#if backPhotoUrl}<img class="preview" src={backPhotoUrl} alt="" />{/if}
       </div>
-      {#if !backDraft}
-        <button type="button" class="back-label" onclick={() => backCamera.click()} disabled={readingBack}>
-          {readingBack ? t("capture.reading") : `+ ${t("capture.backLabel")}`}
-        </button>
-      {/if}
     {/if}
     {#if aiStatus}
       <p class="notice" class:warn={aiStatus !== "ok"} role="status">{t(`capture.ai.${aiStatus}`)}</p>

@@ -40,6 +40,11 @@ class FakeHomeAssistant:
         if path == "/services/ai_task/generate_data" and "return_response" in request.url.params:
             body = json.loads(request.content)
             fields = body.get("structure", {})
+            # Only text fields are proven to work on the real Pi (number selectors with
+            # min/max made the profile call fail there), so the fake rejects anything else.
+            unproven = [n for n, f in fields.items() if set(f.get("selector", {})) != {"text"}]
+            if unproven:
+                return httpx.Response(400, json={"message": f"unsupported selector in {unproven}"})
             data = self.task_answers.get(body["task_name"], self.ai_answer)
             if data is None:
                 data = {n: "red" for n in fields}

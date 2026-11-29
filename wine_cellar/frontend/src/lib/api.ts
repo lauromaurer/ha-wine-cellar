@@ -34,6 +34,8 @@ export interface Profile {
   aromas: { de: string[]; en: string[] };
   food: { de: string[]; en: string[] };
   summary: { de: string; en: string };
+  /** The AI's rough retail price estimate in CHF, not what was paid. */
+  price_chf: { low: number; high: number } | null;
 }
 
 export interface Wine extends WineFields {
@@ -69,10 +71,9 @@ export type LabelSide = "front" | "back";
 
 export type AiStatus = "ok" | "limit" | "failed" | "unavailable";
 
-/** The AI's reading of a capture photo, stored as a draft until the wine is saved. */
+/** The AI's reading of a bottle's label photos (drafts until the wine is saved). */
 export interface LabelReading {
   status: AiStatus;
-  draft: string;
   fields: Partial<WineFields>;
   detail: string;
 }
@@ -132,12 +133,20 @@ export const api = {
   requestProfile: (id: number, lang: string) =>
     request<WineDetail>(`api/wines/${id}/profile?lang=${lang}`, { method: "POST" }),
   deleteWine: (id: number) => request<void>(`api/wines/${id}`, { method: "DELETE" }),
-  /** `withDraft`: the front label's draft, read together with this (back) photo. */
-  readLabel: (jpeg: Blob, lang: string, withDraft: string | null = null) =>
-    request<LabelReading>(`api/labels/read?lang=${lang}${withDraft ? `&with=${withDraft}` : ""}`, {
+  /** Capture step 1: store a photo (front or back), no AI call. */
+  uploadDraft: async (jpeg: Blob) =>
+    (
+      await request<{ draft: string }>("api/labels/drafts", {
+        method: "POST",
+        body: jpeg,
+        headers: { "Content-Type": "image/jpeg" },
+      })
+    ).draft,
+  /** Capture step 2: one AI call reading all photos of the bottle (front first). */
+  readLabels: (drafts: string[], lang: string) =>
+    request<LabelReading>(`api/labels/read?lang=${lang}`, {
       method: "POST",
-      body: jpeg,
-      headers: { "Content-Type": "image/jpeg" },
+      body: JSON.stringify({ drafts }),
     }),
   fillFromLabel: (id: number, lang: string) =>
     request<FillResult>(`api/wines/${id}/label/read?lang=${lang}`, { method: "POST" }),

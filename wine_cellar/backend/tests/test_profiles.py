@@ -1,7 +1,10 @@
 """Seam: wine profiles written by the AI after saving, over HTTP with a fake HA."""
 
+import logging
 from pathlib import Path
 from typing import Any
+
+import pytest
 
 from tests.fake_ha import FakeHomeAssistant, ha_client, in_ha
 from tests.test_wines_api import CHIANTI
@@ -23,6 +26,8 @@ AI_PROFILE = {
     "grapes": "Sangiovese, Merlot",
     "region": "Toskana",
     "country": "Italien",
+    "price_low_chf": "30",
+    "price_high_chf": 45,
 }
 
 
@@ -46,6 +51,7 @@ def test_saving_a_wine_creates_its_profile_in_the_background(tmp_path: Path) -> 
             "de": "Kräftiger Sangiovese mit frischer Säure.",
             "en": "Firm Sangiovese with fresh acidity.",
         },
+        "price_chf": {"low": 30, "high": 45},
     }
     assert (wine["drink_from"], wine["drink_until"]) == (2023, 2032)
     (call,) = ha.ai_calls()
@@ -103,3 +109,15 @@ def test_profile_can_be_requested_again_later(tmp_path: Path) -> None:
     wine = client.get(f"/api/wines/{wine_id}").json()
     assert wine["profile_status"] == "ok"
     assert wine["profile"]["summary"]["en"] == "Firm Sangiovese with fresh acidity."
+
+
+def test_failed_ai_calls_are_logged_with_the_reason(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    client = ha_client(in_ha(tmp_path), FakeHomeAssistant(reachable=False))
+
+    with caplog.at_level(logging.WARNING, logger="app.ai"):
+        client.post("/api/wines", json=CHIANTI)
+
+    assert "wine cellar profile" in caplog.text
+    assert "cannot reach Home Assistant" in caplog.text

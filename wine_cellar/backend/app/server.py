@@ -5,10 +5,14 @@ Home Assistant, the same command works and the system check reports "skipped".
 """
 
 import json
+import logging
 import os
 from pathlib import Path
 
 from app.main import Settings, create_app
+
+# App messages (e.g. failed AI calls) go to stdout, which HA shows in the app's Log tab.
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 OPTIONS_FILE = Path(os.environ.get("OPTIONS_FILE", "/data/options.json"))
 

@@ -5,6 +5,7 @@ so switching the language never needs a new AI call. The same call fills empty
 wine fields (grapes, region, country) from the AI's wine knowledge.
 """
 
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -12,6 +13,8 @@ from typing import Any
 from pydantic import BaseModel
 
 from app.ai import AiService, AiStatus
+
+logger = logging.getLogger(__name__)
 
 
 class Bilingual(BaseModel):
@@ -24,6 +27,13 @@ class BilingualList(BaseModel):
     en: list[str] = []
 
 
+class PriceRange(BaseModel):
+    """The AI's rough estimate of a typical retail price, in CHF. Not what the user paid."""
+
+    low: int
+    high: int
+
+
 class Profile(BaseModel):
     body: int | None = None  # 1 light … 5 full
     acidity: int | None = None
@@ -32,6 +42,7 @@ class Profile(BaseModel):
     aromas: BilingualList = BilingualList()
     food: BilingualList = BilingualList()
     summary: Bilingual = Bilingual()
+    price_chf: PriceRange | None = None
 
 
 @dataclass
@@ -44,20 +55,18 @@ class ProfileOutcome:
     wine_fields: dict[str, Any] = field(default_factory=dict)
 
 
-def _scale(description: str) -> dict[str, Any]:
-    return {
-        "description": description,
-        "required": False,
-        "selector": {"number": {"min": 1, "max": 5, "step": 1}},
-    }
-
-
+# All fields are text: number selectors with min/max made the call fail on the real
+# Home Assistant. Ranges are stated in the description and checked in tidy_profile().
 def _text(description: str) -> dict[str, Any]:
     return {"description": description, "required": False, "selector": {"text": {}}}
 
 
+def _scale(description: str) -> dict[str, Any]:
+    return _text(f"{description}. A whole number from 1 to 5")
+
+
 def _year(description: str) -> dict[str, Any]:
-    return {"description": description, "required": False, "selector": {"number": {"min": 1900, "max": 2150}}}
+    return _text(f"{description}. A four-digit year")
 
 
 PROFILE_STRUCTURE: dict[str, Any] = {
@@ -73,6 +82,8 @@ PROFILE_STRUCTURE: dict[str, Any] = {
     "summary_en": _text("The same sentence in English"),
     "drink_from": _year("First year in which the wine is ready to drink"),
     "drink_until": _year("Last year in which the wine is still at its best"),
+    "price_low_chf": _text("Rough typical retail price per bottle in Switzerland, lower end, whole CHF"),
+    "price_high_chf": _text("Upper end of that price range, whole CHF"),
     "grapes": _text("Grape varieties, comma separated"),
     "region": _text("Wine region"),
     "country": _text("Country"),
@@ -98,7 +109,8 @@ def _instructions(wine: dict[str, Any], lang: str) -> str:
         "Write a short tasting profile for this wine from a home cellar:\n"
         f"{facts}\n\n"
         "If you do not know this exact wine, describe the typical style of its producer, "
-        "appellation and grapes. Estimate the drinking window from vintage, type and style. "
+        "appellation and grapes. Estimate the drinking window from vintage, type and style, "
+        "and a rough typical retail price range in Switzerland. "
         f"Fill grapes, region and country from your wine knowledge; write region and country in {language}. "
         "Leave a field empty rather than guessing wildly."
     )
@@ -112,7 +124,10 @@ async def write_profile(ai: AiService, wine: dict[str, Any], lang: str) -> Profi
     )
     if result.status != "ok":
         return ProfileOutcome(status=result.status)
-    return tidy_profile(result.data)
+    outcome = tidy_profile(result.data)
+    if outcome.status != "ok":
+        logger.warning("AI profile answer unusable: %.300r", result.data)
+    return outcome
 
 
 # --- Tidying the AI's answer -----------------------------------------------
@@ -135,6 +150,14 @@ def _year_value(value: Any) -> int | None:
     return number if number is not None and 1900 <= number <= 2150 else None
 
 
+def _price(low: Any, high: Any) -> PriceRange | None:
+    values = [v for v in (_int(low), _int(high)) if v is not None and 1 <= v <= 100_000]
+    if not values:
+        return None
+    lo, hi = min(values), max(values)
+    return PriceRange(low=lo, high=hi)
+
+
 def _words(value: Any, limit: int = 8) -> list[str]:
     items = value if isinstance(value, list) else re.split(r"[,;]", str(value or ""))
     return [w for w in (str(i).strip()[:60] for i in items) if w][:limit]
@@ -153,6 +176,7 @@ def tidy_profile(data: dict[str, Any]) -> ProfileOutcome:
         aromas=BilingualList(de=_words(data.get("aromas_de")), en=_words(data.get("aromas_en"))),
         food=BilingualList(de=_words(data.get("food_de")), en=_words(data.get("food_en"))),
         summary=Bilingual(de=_sentence(data.get("summary_de")), en=_sentence(data.get("summary_en"))),
+        price_chf=_price(data.get("price_low_chf"), data.get("price_high_chf")),
     )
     drink_from, drink_until = _year_value(data.get("drink_from")), _year_value(data.get("drink_until"))
     if drink_from and drink_until and drink_from > drink_until:

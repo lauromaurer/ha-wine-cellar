@@ -58,7 +58,7 @@
   "capture.reading": "Lese Etikett …",
   "capture.ai.ok": "Vom Etikett gelesen. Bitte prüfen.",
   "capture.ai.limit": "KI-Tageslimit erreicht. Bitte von Hand ausfüllen.",
-  "capture.ai.failed": "Etikett konnte nicht gelesen werden. Bitte von Hand ausfüllen.",
+  "capture.ai.failed": "Etikett konnte nicht gelesen werden (Details im Log der App). Bitte von Hand ausfüllen.",
   "capture.ai.unavailable": "KI ist nicht verfügbar. Bitte von Hand ausfüllen.",
   "capture.ai.upload-failed": "Foto konnte nicht hochgeladen werden. Bitte von Hand ausfüllen.",
   "fill.button": "Etikett auslesen und leere Felder ergänzen",
@@ -100,8 +100,12 @@
   "profile.food": "Passt zu",
   "profile.again": "Profil neu erstellen",
   "profile.create": "Profil erstellen",
-  "profile.status.failed": "Das Profil konnte nicht erstellt werden.",
+  "profile.status.failed": "Das Profil konnte nicht erstellt werden. Details stehen im Log der App.",
   "profile.status.limit": "KI-Tageslimit erreicht. Morgen nochmals versuchen.",
   "profile.status.unavailable": "KI ist nicht verfügbar.",
-  "profile.status.pending": "Profil wird erstellt …"
+  "profile.status.pending": "Profil wird erstellt …",
+  "capture.backHint": "Steht auf der Rückseite mehr? Dann zuerst das Rückenetikett fotografieren, danach liest die KI beide zusammen.",
+  "capture.readNow": "Jetzt auslesen",
+  "profile.price": "Richtpreis",
+  "profile.estimate": "Schätzung der KI"
 }

@@ -31,13 +31,28 @@ AI_READING = {
 }
 
 
-def read_draft(client: TestClient, data: bytes = JPEG) -> dict[str, Any]:
+def upload_draft(client: TestClient, data: bytes = JPEG) -> str:
+    """Capture step 1: store a photo, no AI yet."""
     response = client.post(
-        "/api/labels/read?lang=de", content=data, headers={"Content-Type": "image/jpeg"}
+        "/api/labels/drafts", content=data, headers={"Content-Type": "image/jpeg"}
     )
+    assert response.status_code == 201
+    draft: str = response.json()["draft"]
+    return draft
+
+
+def read(client: TestClient, *drafts: str) -> dict[str, Any]:
+    """Capture step 2: one AI call for all photos of the bottle."""
+    response = client.post("/api/labels/read?lang=de", json={"drafts": list(drafts)})
     assert response.status_code == 200
     result: dict[str, Any] = response.json()
     return result
+
+
+def read_draft(client: TestClient, data: bytes = JPEG) -> dict[str, Any]:
+    """Upload one photo and read it; the result includes the draft name."""
+    draft = upload_draft(client, data)
+    return read(client, draft) | {"draft": draft}
 
 
 def test_capture_photo_is_read_into_tidy_wine_fields(tmp_path: Path) -> None:
@@ -143,21 +158,19 @@ def attachment_files(call: dict[str, Any]) -> list[str]:
     return [a["media_content_id"].rsplit("/", 1)[1] for a in call["attachments"]]
 
 
-def test_back_label_is_read_together_with_the_front(tmp_path: Path) -> None:
+def test_front_and_back_are_read_in_one_ai_call(tmp_path: Path) -> None:
     ha = label_reader()
     client = ha_client(in_ha(tmp_path), ha)
-    front = read_draft(client)["draft"]
+    front, back = upload_draft(client, JPEG), upload_draft(client, OTHER_JPEG)
+    assert ha.ai_calls() == []  # taking photos costs nothing
 
-    back = client.post(
-        f"/api/labels/read?lang=de&with={front}",
-        content=OTHER_JPEG,
-        headers={"Content-Type": "image/jpeg"},
-    ).json()
+    result = read(client, front, back)
 
-    assert back["status"] == "ok"
-    assert attachment_files(ha.ai_calls(LABEL_TASK)[-1]) == [front, back["draft"]]
+    assert result["status"] == "ok"
+    (call,) = ha.ai_calls(LABEL_TASK)
+    assert attachment_files(call) == [front, back]
     wine = client.post(
-        "/api/wines", json=CHIANTI | {"draft_label": front, "draft_back_label": back["draft"]}
+        "/api/wines", json=CHIANTI | {"draft_label": front, "draft_back_label": back}
     ).json()
     assert client.get(f"/{wine['label_url']}").content == JPEG
     assert client.get(f"/{wine['back_label_url']}").content == OTHER_JPEG
@@ -178,3 +191,11 @@ def test_reading_a_saved_wine_sends_front_and_back(tmp_path: Path) -> None:
 
     (call,) = ha.ai_calls(LABEL_TASK)
     assert len(attachment_files(call)) == 2
+
+
+def test_reading_unknown_drafts_is_rejected(tmp_path: Path) -> None:
+    client = ha_client(in_ha(tmp_path), label_reader())
+
+    response = client.post("/api/labels/read", json={"drafts": ["../../etc/passwd"]})
+
+    assert response.status_code == 422
