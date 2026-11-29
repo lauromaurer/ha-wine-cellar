@@ -55,43 +55,39 @@ class ProfileOutcome:
     wine_fields: dict[str, Any] = field(default_factory=dict)
 
 
-# All fields are text: number selectors with min/max made the call fail on the real
-# Home Assistant. Ranges are stated in the description and checked in tidy_profile().
-def _text(description: str) -> dict[str, Any]:
-    return {"description": description, "required": False, "selector": {"text": {}}}
+# All answers are text (empty = unknown); ranges are stated in the description and
+# checked in tidy_profile().
+def _scale(description: str) -> str:
+    return f"{description}. A whole number from 1 to 5"
 
 
-def _scale(description: str) -> dict[str, Any]:
-    return _text(f"{description}. A whole number from 1 to 5")
-
-
-def _year(description: str) -> dict[str, Any]:
-    return _text(f"{description}. A four-digit year")
+def _year(description: str) -> str:
+    return f"{description}. A four-digit year"
 
 
 # What a profile consists of.
-TASTE_STRUCTURE: dict[str, Any] = {
+TASTE_FIELDS: dict[str, str] = {
     "body": _scale("Body, 1 = very light, 5 = very full"),
     "acidity": _scale("Acidity, 1 = low, 5 = very high"),
     "tannin": _scale("Tannin, 1 = none, 5 = very firm (white wines usually 1)"),
     "sweetness": _scale("Sweetness, 1 = dry, 5 = very sweet"),
-    "aromas_de": _text("3 to 6 typical aromas, German, comma separated"),
-    "aromas_en": _text("The same aromas in English, comma separated"),
-    "food_de": _text("3 to 5 dishes it goes well with, German (Swiss spelling, ss not ß), comma separated"),
-    "food_en": _text("The same dishes in English, comma separated"),
-    "summary_de": _text("One sentence in German (Swiss spelling) on how it tastes"),
-    "summary_en": _text("The same sentence in English"),
+    "aromas_de": "3 to 6 typical aromas, German, comma separated",
+    "aromas_en": "The same aromas in English, comma separated",
+    "food_de": "3 to 5 dishes it goes well with, German (Swiss spelling, ss not ß), comma separated",
+    "food_en": "The same dishes in English, comma separated",
+    "summary_de": "One sentence in German (Swiss spelling) on how it tastes",
+    "summary_en": "The same sentence in English",
     "drink_from": _year("First year in which the wine is ready to drink"),
     "drink_until": _year("Last year in which the wine is still at its best"),
-    "price_low_chf": _text("Rough typical retail price per bottle in Switzerland, lower end, whole CHF"),
-    "price_high_chf": _text("Upper end of that price range, whole CHF"),
+    "price_low_chf": "Rough typical retail price per bottle in Switzerland, lower end, whole CHF",
+    "price_high_chf": "Upper end of that price range, whole CHF",
 }
 
 # Without photos, the profile call also fills these wine fields when they are empty.
-PROFILE_STRUCTURE: dict[str, Any] = TASTE_STRUCTURE | {
-    "grapes": _text("Grape varieties, comma separated"),
-    "region": _text("Wine region"),
-    "country": _text("Country"),
+PROFILE_FIELDS: dict[str, str] = TASTE_FIELDS | {
+    "grapes": "Grape varieties, comma separated",
+    "region": "Wine region",
+    "country": "Country",
 }
 
 
@@ -125,7 +121,7 @@ async def write_profile(ai: AiService, wine: dict[str, Any], lang: str) -> Profi
     result = await ai.generate(
         task_name="wine cellar profile",
         instructions=_instructions(wine, lang),
-        structure=PROFILE_STRUCTURE,
+        fields=PROFILE_FIELDS,
     )
     if result.status != "ok":
         return ProfileOutcome(status=result.status)

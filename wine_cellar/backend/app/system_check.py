@@ -10,7 +10,7 @@ import zlib
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-from app.ai import AiResult, AiService
+from app.ai import AiImage, AiResult, AiService
 from app.ha import HomeAssistantClient, HomeAssistantError
 
 Status = Literal["ok", "fail", "skipped"]
@@ -67,7 +67,7 @@ async def _check_structured_output(ai: AiService) -> Check:
     result = await ai.generate(
         task_name="wine cellar system check",
         instructions="This is a connection test. Put the word OK into the field 'answer'.",
-        structure={"answer": _text_field("The word OK")},
+        fields={"answer": "The word OK"},
     )
     return _expect_text(result, "answer", "structured_output")
 
@@ -82,20 +82,11 @@ async def _check_attachment(ai: AiService, media_dir: Path) -> Check:
     result = await ai.generate(
         task_name="wine cellar system check image",
         instructions="Which colour fills the attached image? Answer with one English word.",
-        structure={"colour": _text_field("The colour of the image")},
-        attachments=[
-            {
-                "media_content_id": f"media-source://media_source/local/{MEDIA_SUBDIR}/{TEST_IMAGE}",
-                "media_content_type": "image/png",
-            }
-        ],
+        fields={"colour": "The colour of the image"},
+        images=[AiImage(f"{MEDIA_SUBDIR}/{TEST_IMAGE}", "image/png")],
     )
     # Only "red" proves the model really looked at the image.
     return _expect_text(result, "colour", "attachment", must_contain="red")
-
-
-def _text_field(description: str) -> dict[str, Any]:
-    return {"description": description, "required": True, "selector": {"text": {}}}
 
 
 def _expect_text(result: AiResult, field: str, check_id: str, must_contain: str = "") -> Check:

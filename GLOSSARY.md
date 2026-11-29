@@ -69,6 +69,10 @@ _Avoid_: Log, history entry, transaction
 One request to the AI. Counts against the Daily AI limit.
 _Avoid_: Request, query, prompt
 
+**KI-Anbieter / AI provider**:
+The service that answers AI calls: Home Assistant's AI Task, or Anthropic directly with the app's own API key.
+_Avoid_: Backend, LLM, model (a model is what a provider runs)
+
 **Tageslimit / Daily AI limit**:
 The maximum number of AI calls per day, set in the app options. When reached, the app keeps working without AI.
 _Avoid_: Quota, budget, cap

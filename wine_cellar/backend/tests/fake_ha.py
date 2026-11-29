@@ -45,6 +45,10 @@ class FakeHomeAssistant:
             unproven = [n for n, f in fields.items() if set(f.get("selector", {})) != {"text"}]
             if unproven:
                 return httpx.Response(400, json={"message": f"unsupported selector in {unproven}"})
+            # Optional fields made Anthropic answer "Schema is too complex" behind HA.
+            optional = [n for n, f in fields.items() if not f.get("required")]
+            if optional:
+                return httpx.Response(500, json={"message": f"Schema is too complex ({optional})"})
             data = self.task_answers.get(body["task_name"], self.ai_answer)
             if data is None:
                 data = {n: "red" for n in fields}

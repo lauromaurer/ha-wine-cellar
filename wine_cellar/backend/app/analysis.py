@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from app.ai import AiService, AiStatus
+from app.ai import AiImage, AiService, AiStatus
 from app.labels import LABELS_SUBDIR
 
 TASK_NAME = "wine cellar label reading"
@@ -36,31 +36,21 @@ async def analyse_labels(ai: AiService, label_files: list[str], lang: str) -> La
             f"Write country and region names in {language}. "
             "type must be one of: red, white, rose, sparkling, sweet."
         ),
-        structure=LABEL_STRUCTURE,
-        attachments=[
-            {
-                "media_content_id": f"media-source://media_source/local/{LABELS_SUBDIR}/{name}",
-                "media_content_type": "image/jpeg",
-            }
-            for name in label_files
-        ],
+        fields=LABEL_FIELDS,
+        images=[AiImage(f"{LABELS_SUBDIR}/{name}", "image/jpeg") for name in label_files],
     )
     if result.status != "ok":
         return LabelAnalysis(result.status, {}, result.detail)
     return LabelAnalysis("ok", tidy_label_reading(result.data), "")
-def _text(description: str) -> dict[str, Any]:
-    return {"description": description, "required": False, "selector": {"text": {}}}
-
-
-# What the label says (and what the appellation implies).
-LABEL_STRUCTURE: dict[str, Any] = {
-    "producer": _text("Producer, winery or château"),
-    "name": _text("Name of the wine or appellation, without producer and vintage"),
-    "vintage": _text("Vintage year with four digits, empty for non-vintage"),
-    "type": _text("One of: red, white, rose, sparkling, sweet"),
-    "country": _text("Country of origin"),
-    "region": _text("Wine region"),
-    "grapes": _text("Grape varieties, comma separated; typical ones for the appellation if not printed"),
+# What the label says (and what the appellation implies). Empty text = unknown.
+LABEL_FIELDS: dict[str, str] = {
+    "producer": "Producer, winery or château",
+    "name": "Name of the wine or appellation, without producer and vintage",
+    "vintage": "Vintage year with four digits, empty for non-vintage",
+    "type": "One of: red, white, rose, sparkling, sweet",
+    "country": "Country of origin",
+    "region": "Wine region",
+    "grapes": "Grape varieties, comma separated; typical ones for the appellation if not printed",
 }
 
 # --- Tidying the AI's answer -----------------------------------------------

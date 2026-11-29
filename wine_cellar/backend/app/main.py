@@ -4,10 +4,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+import httpx2
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.ai import AiService
+from app.ai import AiService, AiServiceConfig, AiSettingsStore
+from app.ai_settings import build_router as ai_settings_router
 from app.capture import build_router as capture_router
 from app.db import Database
 from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
@@ -30,9 +32,11 @@ class Settings:
 
 
 def create_app(
-    settings: Settings, ha_transport: httpx.AsyncBaseTransport | None = None
+    settings: Settings,
+    ha_transport: httpx.AsyncBaseTransport | None = None,
+    anthropic_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
-    """Build the app. Tests pass `ha_transport` to stand in for Home Assistant."""
+    """Build the app. Tests pass transports to stand in for Home Assistant and Anthropic."""
     app = FastAPI(title="Wine Cellar", version=settings.version)
     db = Database(settings.db_path)
     labels = LabelStore(settings.media_dir)
@@ -45,11 +49,19 @@ def create_app(
             settings.supervisor_token, settings.ha_url, ha_transport, timeout=180.0
         )
 
-    ai = AiService(db, ha_factory, settings.ai_task_entity, settings.ai_daily_limit)
+    ai = AiService(
+        db,
+        # Next to the database in /data, so it is part of HA backups.
+        AiSettingsStore(settings.db_path.parent / "ai_settings.json"),
+        ha_factory,
+        AiServiceConfig(settings.ai_task_entity, settings.ai_daily_limit, settings.media_dir),
+        anthropic_transport,
+    )
     with db.connect() as conn:
         reset_pending_profiles(conn)
     app.include_router(wines_router(db, labels, ai))
     app.include_router(capture_router(ai, labels, db))
+    app.include_router(ai_settings_router(ai))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
