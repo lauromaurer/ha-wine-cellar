@@ -9,6 +9,7 @@ import logging
 import os
 from pathlib import Path
 
+from app.ha import SUPERVISOR_CORE_API
 from app.main import Settings, create_app
 
 # App messages (e.g. failed AI calls) go to stdout, which HA shows in the app's Log tab.
@@ -38,6 +39,8 @@ def settings_from_env() -> Settings:
         version=os.environ.get("APP_VERSION", "dev"),
         static_dir=Path(os.environ.get("STATIC_DIR", default_static)),
         supervisor_token=os.environ.get("SUPERVISOR_TOKEN") or None,
+        # Development only: point the app at a stand-in Home Assistant.
+        ha_url=os.environ.get("HA_URL", SUPERVISOR_CORE_API),
         ai_task_entity=str(options.get("ai_task_entity") or ""),
         ai_daily_limit=_int_option(options, "ai_daily_limit", 30),
         media_dir=Path(os.environ.get("MEDIA_DIR", "/media")),
