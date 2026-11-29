@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0b1 (beta)
+
+Cellar view and layout (module 2).
+
+- Tabs: Cellar, Wines, Opened, Drunk
+- Open a bottle instead of drinking it straight away: "Opened" lists open bottles; put one back
+  (it returns to its old place if there is room) or mark it finished
+- "Drunk" lists every finished bottle with when and by whom
+- Cellar tab: racks side by side (row 1 at the top), boxes below; tap a row to open, move or see
+  its bottles; tap free space to place a bottle that has no place yet
+- Set up the cellar (administrators): racks (name, rows, bottles per row) and boxes (one wine
+  each); full rows and boxes are refused
+- Create a rack from a photo: the AI counts rows and bottles per row, you confirm
+- Wines tab: choose list, cards or table (sortable); remembered per device
+
 ## 0.2.0
 
 Inventory and capture (module 1) and AI settings (module 1b) complete.
