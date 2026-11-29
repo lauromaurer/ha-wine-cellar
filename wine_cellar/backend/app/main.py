@@ -17,6 +17,7 @@ from app.ai import AiService, AiServiceConfig, AiSettingsStore
 from app.ai_settings import build_router as ai_settings_router
 from app.bottles import build_router as bottles_router
 from app.capture import build_router as capture_router
+from app.cellar import LayoutRefused, refusal_response
 from app.cellar import build_router as cellar_router
 from app.captures import CaptureReader
 from app.captures import build_router as captures_router
@@ -107,6 +108,7 @@ def create_app(
     app.include_router(ai_settings_router(ai, admin_check))
     app.include_router(rack_photo_router(ai, labels, admin_check))
     app.include_router(cellar_router(db, admin_check))
+    app.add_exception_handler(LayoutRefused, refusal_response)
 
     @app.get("/api/health")
     def health() -> dict[str, str]:

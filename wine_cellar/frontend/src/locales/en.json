@@ -249,5 +249,8 @@
   "error.rack_rows_in_use": "There are still bottles in the rows that would be removed.",
   "error.rack_rows_overfull": "Some rows hold more bottles than would fit.",
   "error.box_not_empty": "There are still bottles in this box. Take them all out first.",
-  "error.box_too_small": "The box holds more bottles than would fit."
+  "error.box_too_small": "The box holds more bottles than would fit.",
+  "error.rack_name_taken": "There is already a rack with this name.",
+  "error.box_name_taken": "There is already a box with this name.",
+  "error.generic": "That did not work. Please try again."
 }

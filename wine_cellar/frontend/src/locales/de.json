@@ -249,5 +249,8 @@
   "error.rack_rows_in_use": "In den wegfallenden Reihen liegen noch Flaschen.",
   "error.rack_rows_overfull": "Einige Reihen haben mehr Flaschen, als neu hineinpassen.",
   "error.box_not_empty": "In der Kiste liegen noch Flaschen. Zuerst alle herausnehmen.",
-  "error.box_too_small": "In der Kiste liegen mehr Flaschen, als neu hineinpassen."
+  "error.box_too_small": "In der Kiste liegen mehr Flaschen, als neu hineinpassen.",
+  "error.rack_name_taken": "Es gibt schon ein Regal mit diesem Namen.",
+  "error.box_name_taken": "Es gibt schon eine Kiste mit diesem Namen.",
+  "error.generic": "Das hat nicht geklappt. Bitte nochmals versuchen."
 }

@@ -7,9 +7,10 @@ transaction; the guarded UPDATE makes the check and the move one atomic statemen
 
 import sqlite3
 import string
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from app.db import Database
@@ -116,20 +117,34 @@ class LayoutRefused(Exception):
         self.status = status
 
 
+def refusal_response(_: Request, err: Exception) -> JSONResponse:
+    """The app's exception handler for LayoutRefused: the same shape as an HTTPException."""
+    assert isinstance(err, LayoutRefused)
+    return JSONResponse({"detail": err.code}, status_code=err.status)
+
+
 # --- Layout -------------------------------------------------------------------------------
 
 
-def _next_sort(conn: sqlite3.Connection, table: str) -> int:
+LayoutTable = Literal["rack", "box"]  # only these two names are put into SQL text
+
+
+def _next_sort(conn: sqlite3.Connection, table: LayoutTable) -> int:
     row = conn.execute(f"SELECT COALESCE(MAX(sort), -1) + 1 FROM {table}").fetchone()
     return int(row[0])
 
 
 def _next_rack_name(conn: sqlite3.Connection) -> str:
-    used = {r["name"] for r in conn.execute("SELECT name FROM rack")}
+    used = {r["name"].casefold() for r in conn.execute("SELECT name FROM rack")}
     for letter in string.ascii_uppercase:
-        if letter not in used:
+        if letter.casefold() not in used:
             return letter
     return f"R{len(used) + 1}"
+
+
+def _name_taken(table: LayoutTable) -> str:
+    """SQL: another Rack or Box (not :id, which may be NULL) already has :name, in any case."""
+    return f"SELECT 1 FROM {table} other WHERE fold(other.name) = fold(:name) AND other.id IS NOT :id"
 
 
 def get_rack(conn: sqlite3.Connection, rack_id: int) -> Rack | None:
@@ -143,10 +158,15 @@ def get_box(conn: sqlite3.Connection, box_id: int) -> Box | None:
 
 
 def create_rack(conn: sqlite3.Connection, rack: RackCreate) -> Rack:
+    params = rack.model_dump() | {"id": None, "sort": _next_sort(conn, "rack")}
+    params["name"] = rack.name or _next_rack_name(conn)
     cursor = conn.execute(
-        "INSERT INTO rack (name, rows, per_row, sort) VALUES (?, ?, ?, ?)",
-        (rack.name or _next_rack_name(conn), rack.rows, rack.per_row, _next_sort(conn, "rack")),
+        f"""INSERT INTO rack (name, rows, per_row, sort)
+            SELECT :name, :rows, :per_row, :sort WHERE NOT EXISTS ({_name_taken("rack")})""",
+        params,
     )
+    if cursor.rowcount == 0:
+        raise LayoutRefused("rack_name_taken")
     assert cursor.lastrowid is not None
     created = get_rack(conn, cursor.lastrowid)
     assert created is not None
@@ -166,9 +186,12 @@ def _rack_params(rack_id: int, change: RackUpdate) -> dict[str, object]:
 
 def _why_rack_unchanged(conn: sqlite3.Connection, rack_id: int, change: RackUpdate) -> None:
     """After update_rack's UPDATE changed nothing: raise the refusal that explains why."""
+    params = _rack_params(rack_id, change)
     if get_rack(conn, rack_id) is None:
         raise LayoutRefused("rack_not_found", 404)
-    if conn.execute(_BOTTLE_BELOW_ROW, _rack_params(rack_id, change)).fetchone():
+    if conn.execute(_name_taken("rack"), params).fetchone():
+        raise LayoutRefused("rack_name_taken")
+    if conn.execute(_BOTTLE_BELOW_ROW, params).fetchone():
         raise LayoutRefused("rack_rows_in_use")
     raise LayoutRefused("rack_rows_overfull")
 
@@ -181,6 +204,7 @@ def update_rack(conn: sqlite3.Connection, rack_id: int, change: RackUpdate) -> R
     cursor = conn.execute(
         f"""UPDATE rack SET name = :name, rows = :rows, per_row = :per_row
            WHERE id = :id
+             AND NOT EXISTS ({_name_taken("rack")})
              AND NOT EXISTS ({_BOTTLE_BELOW_ROW})
              AND NOT EXISTS ({_ROW_FULLER_THAN})""",
         _rack_params(rack_id, change),
@@ -203,14 +227,17 @@ def delete_rack(conn: sqlite3.Connection, rack_id: int) -> None:
 def _check_box(conn: sqlite3.Connection, box: BoxIn, box_id: int | None = None) -> None:
     if conn.execute("SELECT 1 FROM wine WHERE id = ?", (box.wine_id,)).fetchone() is None:
         raise LayoutRefused("wine_not_found", 404)
+    if conn.execute(_name_taken("box"), {"name": box.name, "id": box_id}).fetchone():
+        raise LayoutRefused("box_name_taken")
     if box_id is None:
         return
     held = conn.execute(
-        "SELECT COUNT(*), MIN(wine_id) FROM bottle WHERE box_id = ?", (box_id,)
+        "SELECT COUNT(*) AS bottles, MIN(wine_id) AS wine_id FROM bottle WHERE box_id = ?",
+        (box_id,),
     ).fetchone()
-    if held[0] and held[1] != box.wine_id:
+    if held["bottles"] and held["wine_id"] != box.wine_id:
         raise LayoutRefused("box_not_empty")  # its Bottles would belong to another Wine
-    if held[0] > box.capacity:
+    if held["bottles"] > box.capacity:
         raise LayoutRefused("box_too_small")
 
 
@@ -247,7 +274,7 @@ def delete_box(conn: sqlite3.Connection, box_id: int) -> None:
     conn.execute("DELETE FROM box WHERE id = ?", (box_id,))
 
 
-def reorder(conn: sqlite3.Connection, table: str, ids: list[int]) -> None:
+def reorder(conn: sqlite3.Connection, table: LayoutTable, ids: list[int]) -> None:
     """Give the listed Racks or Boxes the sort order of the list."""
     conn.executemany(
         f"UPDATE {table} SET sort = ? WHERE id = ?", [(i, id_) for i, id_ in enumerate(ids)]
@@ -376,8 +403,8 @@ def build_router(db: Database, is_admin: AdminCheck) -> APIRouter:
     router = APIRouter(prefix="/api")
     admin = APIRouter(dependencies=[Depends(require_admin(is_admin))])
 
-    def refused(err: LayoutRefused) -> HTTPException:
-        return HTTPException(err.status, err.code)
+    # A LayoutRefused raised in a route rolls the transaction back (db.connect) and
+    # becomes {"detail": code} through refusal_response, registered in main.py.
 
     @router.get("/cellar")
     def cellar_route() -> Cellar:
@@ -387,12 +414,9 @@ def build_router(db: Database, is_admin: AdminCheck) -> APIRouter:
     @router.put("/bottles/{bottle_id}/location")
     def place_route(bottle_id: int, where: LocationIn) -> Cellar:
         """Place or move a Bottle (any household member, not only admins)."""
-        try:
-            with db.connect() as conn:
-                place_bottle(conn, bottle_id, where)
-                return get_cellar(conn)
-        except LayoutRefused as err:
-            raise refused(err) from err
+        with db.connect() as conn:
+            place_bottle(conn, bottle_id, where)
+            return get_cellar(conn)
 
     @admin.post("/racks", status_code=201)
     def create_rack_route(rack: RackCreate) -> Rack:
@@ -408,28 +432,19 @@ def build_router(db: Database, is_admin: AdminCheck) -> APIRouter:
 
     @admin.put("/racks/{rack_id}")
     def update_rack_route(rack_id: int, change: RackUpdate) -> Rack:
-        try:
-            with db.connect() as conn:
-                return update_rack(conn, rack_id, change)
-        except LayoutRefused as err:
-            raise refused(err) from err
+        with db.connect() as conn:
+            return update_rack(conn, rack_id, change)
 
     @admin.delete("/racks/{rack_id}", status_code=204)
     def delete_rack_route(rack_id: int) -> Response:
-        try:
-            with db.connect() as conn:
-                delete_rack(conn, rack_id)
-        except LayoutRefused as err:
-            raise refused(err) from err
+        with db.connect() as conn:
+            delete_rack(conn, rack_id)
         return Response(status_code=204)
 
     @admin.post("/boxes", status_code=201)
     def create_box_route(box: BoxIn) -> Box:
-        try:
-            with db.connect() as conn:
-                return create_box(conn, box)
-        except LayoutRefused as err:
-            raise refused(err) from err
+        with db.connect() as conn:
+            return create_box(conn, box)
 
     @admin.put("/boxes/order")
     def order_boxes_route(order: OrderIn) -> Cellar:
@@ -439,19 +454,13 @@ def build_router(db: Database, is_admin: AdminCheck) -> APIRouter:
 
     @admin.put("/boxes/{box_id}")
     def update_box_route(box_id: int, change: BoxIn) -> Box:
-        try:
-            with db.connect() as conn:
-                return update_box(conn, box_id, change)
-        except LayoutRefused as err:
-            raise refused(err) from err
+        with db.connect() as conn:
+            return update_box(conn, box_id, change)
 
     @admin.delete("/boxes/{box_id}", status_code=204)
     def delete_box_route(box_id: int) -> Response:
-        try:
-            with db.connect() as conn:
-                delete_box(conn, box_id)
-        except LayoutRefused as err:
-            raise refused(err) from err
+        with db.connect() as conn:
+            delete_box(conn, box_id)
         return Response(status_code=204)
 
     router.include_router(admin)

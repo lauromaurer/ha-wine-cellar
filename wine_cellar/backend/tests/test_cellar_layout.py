@@ -154,3 +154,43 @@ def test_racks_and_boxes_keep_the_order_they_are_given(tmp_path: Path) -> None:
 
     assert reordered.status_code == 200
     assert [r["name"] for r in client.get("/api/cellar").json()["racks"]] == ["C", "B", "A"]
+
+
+def test_rack_names_are_unique_whatever_their_case(tmp_path: Path) -> None:
+    client = client_for(tmp_path)
+    size = {"rows": 2, "per_row": 2}
+
+    def rack(name: str | None = None, rack_id: int | None = None) -> tuple[int, Any]:
+        body = size | ({"name": name} if name else {})
+        if rack_id is None:
+            response = client.post("/api/racks", json=body, headers=AS_ADMIN)
+        else:
+            response = client.put(f"/api/racks/{rack_id}", json=body, headers=AS_ADMIN)
+        return response.status_code, response.json()
+
+    rack("Weisse")
+    other = rack("Rote")[1]["id"]
+
+    assert rack("weisse") == (409, {"detail": "rack_name_taken"})
+    assert rack("WEISSE", other) == (409, {"detail": "rack_name_taken"})
+    assert rack("rote", other)[0] == 200  # its own name in another case is fine
+    assert rack("a")[0] == 201
+    assert rack()[1]["name"] == "B"  # "a" already takes the letter A
+    names = [r["name"] for r in client.get("/api/cellar").json()["racks"]]
+    assert names == ["Weisse", "rote", "a", "B"]
+
+
+def test_box_names_are_unique_whatever_their_case(tmp_path: Path) -> None:
+    client = client_for(tmp_path)
+    wine_id = client.post("/api/wines", json=BAROLO).json()["id"]
+    body = {"name": "Barolo", "wine_id": wine_id, "capacity": 6}
+    client.post("/api/boxes", json=body, headers=AS_ADMIN)
+    other = client.post("/api/boxes", json=body | {"name": "Kiste 2"}, headers=AS_ADMIN).json()
+
+    twin = client.post("/api/boxes", json=body | {"name": "BAROLO"}, headers=AS_ADMIN)
+    renamed = client.put(
+        f"/api/boxes/{other['id']}", json=body | {"name": "barolo"}, headers=AS_ADMIN
+    )
+
+    assert (twin.status_code, twin.json()["detail"]) == (409, "box_name_taken")
+    assert (renamed.status_code, renamed.json()["detail"]) == (409, "box_name_taken")
