@@ -40,7 +40,9 @@ export interface Profile {
 
 export interface Wine extends WineFields {
   id: number;
+  /** Bottles in the cellar only (not opened, not drunk). */
   bottle_count: number;
+  opened_count: number;
   created_at: string;
   /** Relative URL of the label photo, null = no photo yet. */
   label_url: string | null;
@@ -59,7 +61,22 @@ export interface Bottle {
 }
 
 export interface WineDetail extends Wine {
+  /** In the cellar only. */
   bottles: Bottle[];
+}
+
+/** An opened Bottle (see GLOSSARY.md) with what the Opened tab shows of its Wine. */
+export interface OpenedBottle {
+  id: number;
+  wine_id: number;
+  size_ml: number;
+  opened_at: string;
+  opened_by: string;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  type: WineType;
+  label_url: string | null;
 }
 
 export interface BottlesIn {
@@ -198,6 +215,15 @@ export const api = {
   },
   addBottles: (id: number, bottles: BottlesIn) =>
     request<WineDetail>(`api/wines/${id}/bottles`, { method: "POST", body: JSON.stringify(bottles) }),
+
+  // Bottle state: open, put back, finish
+  openBottle: (wineId: number) =>
+    request<WineDetail>(`api/wines/${wineId}/open`, { method: "POST" }),
+  listOpened: () => request<OpenedBottle[]>("api/bottles/opened"),
+  putBack: (bottleId: number) =>
+    request<OpenedBottle[]>(`api/bottles/${bottleId}/put-back`, { method: "POST" }),
+  finishBottle: (bottleId: number) =>
+    request<OpenedBottle[]>(`api/bottles/${bottleId}/finish`, { method: "POST" }),
 
   // Quick capture
   createCapture: (front: string, back: string | null, bottles: BottlesIn, lang: string) =>

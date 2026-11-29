@@ -80,7 +80,10 @@
             <span>{[wine.name, wine.vintage].filter(Boolean).join(" ")}</span>
             <small class="muted">{[wine.region, wine.country].filter(Boolean).join(", ")}</small>
           </span>
-          <span class="count">{t("list.bottles", { count: wine.bottle_count })}</span>
+          <span class="count">
+            {t("list.bottles", { count: wine.bottle_count })}
+            {#if wine.opened_count}<small>{t("list.opened", { count: wine.opened_count })}</small>{/if}
+          </span>
         </a>
       </li>
     {/each}
@@ -111,6 +114,6 @@
   .badge { position: absolute; right: -4px; bottom: -4px; display: flex; border: 2px solid var(--surface); border-radius: 50%; }
   .text { display: grid; flex: 1; min-width: 0; }
   .text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .count { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .count { display: grid; justify-items: end; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
   .empty { text-align: center; padding: 48px 0; display: grid; gap: 16px; justify-items: center; }
 </style>

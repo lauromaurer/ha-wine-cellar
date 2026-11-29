@@ -1,10 +1,12 @@
 <script lang="ts">
   import { api } from "./lib/api";
   import { i18n, LANGS, setLang, t } from "./lib/i18n.svelte";
+  import { opened, refreshOpened } from "./lib/opened.svelte";
   import { router } from "./lib/router.svelte";
   import AiSettings from "./routes/AiSettings.svelte";
   import CaptureList from "./routes/CaptureList.svelte";
   import CaptureReview from "./routes/CaptureReview.svelte";
+  import OpenedList from "./routes/OpenedList.svelte";
   import QuickCapture from "./routes/QuickCapture.svelte";
   import SystemCheck from "./routes/SystemCheck.svelte";
   import WineDetail from "./routes/WineDetail.svelte";
@@ -19,6 +21,14 @@
   api.me().then((me) => (isAdmin = me.is_admin), () => (isAdmin = false));
 
   const route = $derived(router.route);
+  /** Top-level pages (tabs) get the add button; sub-pages get a back button. */
+  const onTab = $derived(route.name === "list" || route.name === "opened");
+
+  // Keep the Opened badge current: bottles may be opened on another device.
+  $effect(() => {
+    void router.route;
+    refreshOpened();
+  });
 </script>
 
 <main>
@@ -30,7 +40,7 @@
       <h1>{t("app.title")}</h1>
     </a>
     <nav>
-      {#if route.name === "list"}
+      {#if onTab}
         <a class="button primary" href="#/add">+ {t("nav.add")}</a>
       {:else}
         <button onclick={() => history.back()}>‹ {t("nav.back")}</button>
@@ -46,8 +56,19 @@
     </nav>
   </header>
 
+  <!-- Tabs: Keller (cellar view) joins once it exists; Statistik in module 4. -->
+  <nav class="tabs" aria-label={t("nav.tabs")}>
+    <a href="#/" aria-current={router.tab === "wines" ? "page" : undefined}>{t("nav.wines")}</a>
+    <a href="#/opened" aria-current={router.tab === "opened" ? "page" : undefined}>
+      {t("nav.opened")}
+      {#if opened.bottles.length}<span class="count">{opened.bottles.length}</span>{/if}
+    </a>
+  </nav>
+
   {#if route.name === "list"}
     <WineList />
+  {:else if route.name === "opened"}
+    <OpenedList />
   {:else if route.name === "add"}
     <WineForm />
   {:else if route.name === "edit"}
@@ -80,8 +101,21 @@
 </main>
 
 <style>
-  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
-  nav { display: flex; gap: 8px; align-items: center; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+  .tabs {
+    display: flex; gap: 4px; margin-bottom: 18px; padding: 4px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+  }
+  .tabs a {
+    flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap;
+  }
+  .tabs a[aria-current="page"] { background: var(--wine-soft); color: var(--text); }
+  .tabs .count {
+    min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; display: inline-grid; place-items: center;
+    background: var(--wine); color: var(--wine-contrast); font-size: 0.85rem; font-variant-numeric: tabular-nums;
+  }
+  header nav { display: flex; gap: 8px; align-items: center; }
   .icon { padding: 0; width: 48px; }
   .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
   .page-title { margin: 0 0 12px; font-size: 1.4rem; }

@@ -3,6 +3,7 @@
 
 export type Route =
   | { name: "list" }
+  | { name: "opened" }
   | { name: "add" }
   | { name: "wine"; id: number }
   | { name: "edit"; id: number }
@@ -16,6 +17,7 @@ function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   const id = Number(parts[1]);
   if (parts[0] === "add") return { name: "add" };
+  if (parts[0] === "opened") return { name: "opened" };
   if (parts[0] === "system") return { name: "system" };
   if (parts[0] === "settings") return { name: "settings" };
   if (parts[0] === "quick") return { name: "quick" };
@@ -28,10 +30,26 @@ function parse(hash: string): Route {
   return { name: "list" };
 }
 
-export const router = $state({ route: parse(location.hash) });
+/** The top-level areas shown as tabs. Sub-pages (wine, capture, settings ...) have none. */
+export type Tab = "wines" | "opened";
+
+function tabOf(route: Route): Tab | null {
+  if (route.name === "list") return "wines";
+  if (route.name === "opened") return "opened";
+  return null;
+}
+
+const initial = parse(location.hash);
+
+/** `tab` is the area the user is in; it stays set while they visit a sub-page from there. */
+export const router = $state<{ route: Route; tab: Tab }>({
+  route: initial,
+  tab: tabOf(initial) ?? "wines",
+});
 
 window.addEventListener("hashchange", () => {
   router.route = parse(location.hash);
+  router.tab = tabOf(router.route) ?? router.tab;
   window.scrollTo(0, 0);
 });
 

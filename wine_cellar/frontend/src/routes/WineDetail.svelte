@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiError, type FillResult, type WineDetail } from "../lib/api";
   import { i18n, t } from "../lib/i18n.svelte";
+  import { refreshOpened } from "../lib/opened.svelte";
   import { go } from "../lib/router.svelte";
   import BottlesPicker from "../lib/BottlesPicker.svelte";
   import LabelPhoto from "../lib/LabelPhoto.svelte";
@@ -31,6 +32,24 @@
       addFailed = true;
     } finally {
       addBusy = false;
+    }
+  }
+  let opening = $state(false);
+  let openResult = $state<"done" | "failed" | null>(null);
+
+  /** Open one bottle (the first in the cellar); it then waits on the Opened tab. */
+  async function openBottle(): Promise<void> {
+    if (!wine || opening) return;
+    opening = true;
+    openResult = null;
+    try {
+      wine = await api.openBottle(wine.id);
+      openResult = "done";
+      refreshOpened();
+    } catch {
+      openResult = "failed";
+    } finally {
+      opening = false;
     }
   }
   let reading = $state(false);
@@ -124,11 +143,23 @@
       {#if wine.price !== null}<dt>{t("field.price")}</dt><dd>{wine.price.toFixed(2)}</dd>{/if}
       <dt>{t("detail.bottles")}</dt>
       <dd>
-        {bottleSummary(wine.bottles.map((b) => b.size_ml))}
+        {wine.bottles.length ? bottleSummary(wine.bottles.map((b) => b.size_ml)) : t("detail.noneInCellar")}
+        {#if wine.opened_count}
+          <a class="opened" href="#/opened">{t("detail.openedCount", { count: wine.opened_count })} ›</a>
+        {/if}
         {#each additions as line (line)}<small class="muted">{line}</small>{/each}
       </dd>
       {#if wine.notes}<dt>{t("field.notes")}</dt><dd class="notes">{wine.notes}</dd>{/if}
     </dl>
+
+    {#if wine.bottle_count}
+      <button class="open primary" onclick={openBottle} disabled={opening}>{t("detail.open")}</button>
+    {/if}
+    {#if openResult === "done"}
+      <p class="open-message" role="status">{t("detail.openDone")} <a href="#/opened">{t("nav.opened")} ›</a></p>
+    {:else if openResult === "failed"}
+      <p class="error" role="alert">{t("detail.openFailed")}</p>
+    {/if}
 
     {#if adding}
       <div class="add-bottles">
@@ -171,6 +202,9 @@
   dd { margin: 0; display: grid; gap: 2px; }
   .notes { white-space: pre-wrap; }
   .actions { display: grid; gap: 10px; }
+  .open { width: 100%; margin: -8px 0 16px; }
+  .open-message { margin: -8px 0 16px; color: var(--muted); text-align: center; }
+  .opened { color: var(--wine); font-weight: 600; text-decoration: none; }
   .add-more { width: 100%; margin: -8px 0 16px; border-style: dashed; }
   .add-bottles { display: grid; gap: 10px; margin: -8px 0 16px; padding: 12px; border-radius: 12px; background: var(--bg); }
   .confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

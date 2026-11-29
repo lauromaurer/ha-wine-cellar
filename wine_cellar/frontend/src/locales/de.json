@@ -163,5 +163,21 @@
   "quick.sendAgain": "Nochmals senden",
   "captures.retryAll": "{count} nochmals lesen",
   "bottles.add": "{count} × {size} hinzufügen",
-  "bottles.addOne": "1 × {size} hinzufügen"
+  "bottles.addOne": "1 × {size} hinzufügen",
+  "nav.tabs": "Bereiche",
+  "nav.wines": "Weine",
+  "nav.opened": "Geöffnet",
+  "list.opened": "{count} geöffnet",
+  "detail.open": "Flasche öffnen",
+  "detail.openDone": "Flasche geöffnet.",
+  "detail.openFailed": "Öffnen fehlgeschlagen. Bitte nochmals versuchen.",
+  "detail.openedCount": "{count} geöffnet",
+  "detail.noneInCellar": "Keine im Keller",
+  "opened.title": "Geöffnete Flaschen",
+  "opened.empty": "Keine Flasche geöffnet.",
+  "opened.when": "Geöffnet am {when} von {user}",
+  "opened.whenNoUser": "Geöffnet am {when}",
+  "opened.putBack": "Zurücklegen",
+  "opened.finish": "Ausgetrunken",
+  "opened.error": "Das hat nicht geklappt. Bitte nochmals versuchen."
 }

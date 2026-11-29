@@ -163,5 +163,21 @@
   "quick.sendAgain": "Send again",
   "captures.retryAll": "Read {count} again",
   "bottles.add": "Add {count} × {size}",
-  "bottles.addOne": "Add 1 × {size}"
+  "bottles.addOne": "Add 1 × {size}",
+  "nav.tabs": "Sections",
+  "nav.wines": "Wines",
+  "nav.opened": "Opened",
+  "list.opened": "{count} opened",
+  "detail.open": "Open a bottle",
+  "detail.openDone": "Bottle opened.",
+  "detail.openFailed": "Could not open the bottle. Please try again.",
+  "detail.openedCount": "{count} opened",
+  "detail.noneInCellar": "None in the cellar",
+  "opened.title": "Opened bottles",
+  "opened.empty": "No bottle is open.",
+  "opened.when": "Opened {when} by {user}",
+  "opened.whenNoUser": "Opened {when}",
+  "opened.putBack": "Put back",
+  "opened.finish": "Finished",
+  "opened.error": "That did not work. Please try again."
 }
