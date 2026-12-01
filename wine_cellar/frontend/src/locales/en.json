@@ -276,5 +276,6 @@
   "window.past": "Past its best",
   "place.label": "Country or region",
   "place.all": "All countries",
-  "place.wholeCountry": "{country} (whole country)"
+  "place.wholeCountry": "{country} (whole country)",
+  "nav.stats": "Statistics"
 }

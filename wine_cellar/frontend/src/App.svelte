@@ -11,6 +11,7 @@
   import DrunkList from "./routes/DrunkList.svelte";
   import OpenedList from "./routes/OpenedList.svelte";
   import QuickCapture from "./routes/QuickCapture.svelte";
+  import StatsPrototype from "./routes/stats/StatsPrototype.svelte";
   import SystemCheck from "./routes/SystemCheck.svelte";
   import WineDetail from "./routes/WineDetail.svelte";
   import WineForm from "./routes/WineForm.svelte";
@@ -25,7 +26,14 @@
 
   const route = $derived(router.route);
   /** Top-level pages (tabs) get the add button; sub-pages get a back button. */
-  const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened" || route.name === "drunk");
+  const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened" || route.name === "drunk" || route.name === "stats");
+
+  // On a narrow phone the tab bar scrolls: keep the current tab visible.
+  let tabsNav: HTMLElement;
+  $effect(() => {
+    void router.tab;
+    tabsNav?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  });
 
   // Keep the Opened badge current: bottles may be opened on another device.
   $effect(() => {
@@ -59,8 +67,7 @@
     </nav>
   </header>
 
-  <!-- Tabs: Statistik joins in module 4. -->
-  <nav class="tabs" aria-label={t("nav.tabs")}>
+  <nav class="tabs" aria-label={t("nav.tabs")} bind:this={tabsNav}>
     <!-- Weine first: the main tab for reviewing; Keller is for fetching a bottle. -->
     <a href="#/" aria-current={router.tab === "wines" ? "page" : undefined}>{t("nav.wines")}</a>
     <a href="#/cellar" aria-current={router.tab === "cellar" ? "page" : undefined}>{t("nav.cellar")}</a>
@@ -69,6 +76,7 @@
       {#if opened.bottles.length}<span class="count">{opened.bottles.length}</span>{/if}
     </a>
     <a href="#/drunk" aria-current={router.tab === "drunk" ? "page" : undefined}>{t("nav.drunk")}</a>
+    <a href="#/stats" aria-current={router.tab === "stats" ? "page" : undefined}>{t("nav.stats")}</a>
   </nav>
 
   {#if route.name === "cellar"}
@@ -81,6 +89,8 @@
     <OpenedList />
   {:else if route.name === "drunk"}
     <DrunkList />
+  {:else if route.name === "stats"}
+    <StatsPrototype variant={route.variant} />
   {:else if route.name === "add"}
     <WineForm />
   {:else if route.name === "edit"}
@@ -117,9 +127,16 @@
   .tabs {
     display: flex; gap: 4px; margin-bottom: 18px; padding: 4px;
     background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    /* Five tabs: on a narrow phone the bar scrolls sideways rather than overlapping. */
+    overflow-x: auto; scrollbar-width: none;
+  }
+  @media (max-width: 480px) {
+    .tabs { gap: 0; }
+    .tabs a { padding: 0 8px; font-size: 0.88rem; gap: 4px; }
+    .tabs .count { min-width: 20px; height: 20px; padding: 0 5px; font-size: 0.75rem; }
   }
   .tabs a {
-    flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px;
+    flex: 1 0 auto; padding: 0 10px; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px;
     border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap;
   }
   .tabs a[aria-current="page"] { background: var(--wine-soft); color: var(--text); }

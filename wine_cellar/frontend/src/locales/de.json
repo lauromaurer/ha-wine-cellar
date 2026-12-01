@@ -276,5 +276,6 @@
   "window.past": "Drüber",
   "place.label": "Land oder Region",
   "place.all": "Alle Länder",
-  "place.wholeCountry": "{country} (ganzes Land)"
+  "place.wholeCountry": "{country} (ganzes Land)",
+  "nav.stats": "Statistik"
 }

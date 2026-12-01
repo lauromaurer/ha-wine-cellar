@@ -280,7 +280,31 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
+/** Statistics (#9): wines with stock, and bottles added/finished per month and type. */
+export interface StockRow {
+  wine_id: number;
+  producer: string;
+  name: string;
+  type: WineType;
+  country: string;
+  region: string;
+  vintage: number | null;
+  cellar: number;
+  opened: number;
+}
+export interface MonthRow {
+  month: string; // "YYYY-MM"
+  type: WineType;
+  added: number;
+  finished: number;
+}
+export interface Stats {
+  stock: StockRow[];
+  timeline: MonthRow[];
+}
+
 export const api = {
+  getStats: () => request<Stats>("api/stats"),
   health: () => request<{ status: string; version: string }>("api/health"),
   me: () => request<{ is_admin: boolean }>("api/me"),
   getAiSettings: () => request<AiSettings>("api/ai-settings"),

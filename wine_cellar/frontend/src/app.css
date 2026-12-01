@@ -16,6 +16,13 @@
   --wine-rose: #f2a3b6;
   --wine-sparkling: #cddc9a;
   --wine-sweet: #c98a1e;
+  /* Chart steps of the type hues: deeper than the dots above so thin marks show on white;
+     validated (dataviz validate_palette.js) for light and, below, dark. */
+  --chart-red: #a3243f;
+  --chart-white: #c9a227;
+  --chart-rose: #e0708f;
+  --chart-sparkling: #7fa33a;
+  --chart-sweet: #a85a12;
   color-scheme: light;
 }
 
@@ -33,6 +40,11 @@
     --fail: #f2847b;
     --skipped: #9d9196;
     --wine-red: #b8304f;
+    --chart-red: #d24a6a;
+    --chart-white: #b89020;
+    --chart-rose: #e0708f;
+    --chart-sparkling: #86aa3c;
+    --chart-sweet: #a8581a;
     color-scheme: dark;
   }
 }
