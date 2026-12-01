@@ -2,7 +2,9 @@
   import { api } from "./lib/api";
   import { i18n, LANGS, setLang, t } from "./lib/i18n.svelte";
   import { opened, refreshOpened } from "./lib/opened.svelte";
+  import PrototypeSwitcher from "./lib/PrototypeSwitcher.svelte";
   import { router } from "./lib/router.svelte";
+  import TabBar from "./lib/TabBar.svelte";
   import AiSettings from "./routes/AiSettings.svelte";
   import CaptureList from "./routes/CaptureList.svelte";
   import CaptureReview from "./routes/CaptureReview.svelte";
@@ -28,12 +30,9 @@
   /** Top-level pages (tabs) get the add button; sub-pages get a back button. */
   const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened" || route.name === "drunk" || route.name === "stats");
 
-  // On a narrow phone the tab bar scrolls: keep the current tab visible.
-  let tabsNav: HTMLElement;
-  $effect(() => {
-    void router.tab;
-    tabsNav?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  });
+  // PROTOTYPE (tab bar on the iPhone): ?tabs=icons | short, development builds only.
+  const TAB_VARIANTS: [string, string][] = [["icons", "A · Nur Icons"], ["short", "B · Getrunken"]];
+  const tabVariant = import.meta.env.DEV ? (new URLSearchParams(location.search).get("tabs") ?? "icons") : "";
 
   // Keep the Opened badge current: bottles may be opened on another device.
   $effect(() => {
@@ -67,17 +66,7 @@
     </nav>
   </header>
 
-  <nav class="tabs" aria-label={t("nav.tabs")} bind:this={tabsNav}>
-    <!-- Weine first: the main tab for reviewing; Keller is for fetching a bottle. -->
-    <a href="#/" aria-current={router.tab === "wines" ? "page" : undefined}>{t("nav.wines")}</a>
-    <a href="#/cellar" aria-current={router.tab === "cellar" ? "page" : undefined}>{t("nav.cellar")}</a>
-    <a href="#/opened" aria-current={router.tab === "opened" ? "page" : undefined}>
-      {t("nav.opened")}
-      {#if opened.bottles.length}<span class="count">{opened.bottles.length}</span>{/if}
-    </a>
-    <a href="#/drunk" aria-current={router.tab === "drunk" ? "page" : undefined}>{t("nav.drunk")}</a>
-    <a href="#/stats" aria-current={router.tab === "stats" ? "page" : undefined}>{t("nav.stats")}</a>
-  </nav>
+  <TabBar variant={tabVariant} />
 
   {#if route.name === "cellar"}
     <Cellar {isAdmin} />
@@ -120,30 +109,11 @@
     <a href="#/system">{t("nav.system")}</a>
     {#if version}<span>{t("app.version", { version })}</span>{/if}
   </footer>
+  <PrototypeSwitcher variants={TAB_VARIANTS} current={tabVariant} />
 </main>
 
 <style>
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-  .tabs {
-    display: flex; gap: 4px; margin-bottom: 18px; padding: 4px;
-    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
-    /* Five tabs: on a narrow phone the bar scrolls sideways rather than overlapping. */
-    overflow-x: auto; scrollbar-width: none;
-  }
-  @media (max-width: 480px) {
-    .tabs { gap: 0; }
-    .tabs a { padding: 0 8px; font-size: 0.88rem; gap: 4px; }
-    .tabs .count { min-width: 20px; height: 20px; padding: 0 5px; font-size: 0.75rem; }
-  }
-  .tabs a {
-    flex: 1 0 auto; padding: 0 10px; min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 8px;
-    border-radius: 10px; color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap;
-  }
-  .tabs a[aria-current="page"] { background: var(--wine-soft); color: var(--text); }
-  .tabs .count {
-    min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; display: inline-grid; place-items: center;
-    background: var(--wine); color: var(--wine-contrast); font-size: 0.85rem; font-variant-numeric: tabular-nums;
-  }
   header nav { display: flex; gap: 8px; align-items: center; }
   .icon { padding: 0; width: 48px; }
   .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
