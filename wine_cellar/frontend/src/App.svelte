@@ -61,8 +61,9 @@
 
   <!-- Tabs: Statistik joins in module 4. -->
   <nav class="tabs" aria-label={t("nav.tabs")}>
-    <a href="#/cellar" aria-current={router.tab === "cellar" ? "page" : undefined}>{t("nav.cellar")}</a>
+    <!-- Weine first: the main tab for reviewing; Keller is for fetching a bottle. -->
     <a href="#/" aria-current={router.tab === "wines" ? "page" : undefined}>{t("nav.wines")}</a>
+    <a href="#/cellar" aria-current={router.tab === "cellar" ? "page" : undefined}>{t("nav.cellar")}</a>
     <a href="#/opened" aria-current={router.tab === "opened" ? "page" : undefined}>
       {t("nav.opened")}
       {#if opened.bottles.length}<span class="count">{opened.bottles.length}</span>{/if}
