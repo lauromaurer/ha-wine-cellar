@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0b2 (beta)
+
+Filters, statistics and a tab bar that fits the iPhone.
+
+- Tabs as icons (Wines, Cellar, Opened, Drunk, Statistics), with the page title below; Wines first
+- Statistics tab: bottles, wines, countries, drunk in the last 12 months; map (Europe or world)
+  shaded by bottles per country; by type, by country, stock over time, vintages. Tap a country on
+  the map or in the list to see the same for that country only, with its regions and wines
+- Wines tab: filter by drinking window (ready, drink soon, keep, past its best) and by country or
+  region
+- Opened and Drunk tabs: same search, type and country filters and list, cards or table view as
+  the Wines tab; the view is remembered per tab
+- Texts say "1 wine", "1 bottle" instead of "1 wines"
+
 ## 0.3.0b1 (beta)
 
 Cellar view and layout (module 2).
