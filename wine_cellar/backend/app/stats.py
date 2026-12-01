@@ -1,5 +1,4 @@
-"""Statistics for the Statistik tab (#9). PROTOTYPE stage: shape may change once Lauro
-has chosen a design; tests follow when it is folded into the real page.
+"""Statistics for the Statistik tab (#9): the stock per Wine and a monthly timeline.
 
 Everything is computed from existing data: bottles (added_at) and their events (finished).
 """
@@ -28,10 +27,11 @@ class StockRow(BaseModel):
 
 
 class MonthRow(BaseModel):
-    """Bottles added and finished in one month ("YYYY-MM") for one wine type."""
+    """Bottles added and finished in one month ("YYYY-MM") for one wine type and country."""
 
     month: str
     type: WineType
+    country: str
     added: int
     finished: int
 
@@ -55,14 +55,14 @@ def compute_stats(conn: sqlite3.Connection) -> Stats:
     timeline = [
         MonthRow(**row)
         for row in conn.execute(
-            """SELECT month, type, SUM(added) AS added, SUM(finished) AS finished FROM (
-                   SELECT substr(b.added_at, 1, 7) AS month, w.type, 1 AS added, 0 AS finished
+            """SELECT month, type, country, SUM(added) AS added, SUM(finished) AS finished FROM (
+                   SELECT substr(b.added_at, 1, 7) AS month, w.type, w.country, 1 AS added, 0 AS finished
                    FROM bottle b JOIN wine w ON w.id = b.wine_id
                    UNION ALL
-                   SELECT substr(e.at, 1, 7), w.type, 0, 1
+                   SELECT substr(e.at, 1, 7), w.type, w.country, 0, 1
                    FROM event e JOIN bottle b ON b.id = e.bottle_id JOIN wine w ON w.id = b.wine_id
                    WHERE e.type = 'finished'
-               ) GROUP BY month, type ORDER BY month"""
+               ) GROUP BY month, type, country ORDER BY month, type, country"""
         )
     ]
     return Stats(stock=stock, timeline=timeline)

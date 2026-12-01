@@ -11,7 +11,7 @@
   import DrunkList from "./routes/DrunkList.svelte";
   import OpenedList from "./routes/OpenedList.svelte";
   import QuickCapture from "./routes/QuickCapture.svelte";
-  import StatsPrototype from "./routes/stats/StatsPrototype.svelte";
+  import Stats from "./routes/Stats.svelte";
   import SystemCheck from "./routes/SystemCheck.svelte";
   import WineDetail from "./routes/WineDetail.svelte";
   import WineForm from "./routes/WineForm.svelte";
@@ -90,7 +90,7 @@
   {:else if route.name === "drunk"}
     <DrunkList />
   {:else if route.name === "stats"}
-    <StatsPrototype variant={route.variant} />
+    <Stats />
   {:else if route.name === "add"}
     <WineForm />
   {:else if route.name === "edit"}

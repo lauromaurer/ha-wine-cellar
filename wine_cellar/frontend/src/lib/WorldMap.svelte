@@ -1,9 +1,10 @@
 <script lang="ts">
-  // PROTOTYPE (#9): world map shaded by bottles per country. Shared by the variants.
+  // Statistik tab (#9): world map shaded by bottles per country; tap a country to choose it.
   import type { Feature, FeatureCollection, Geometry } from "geojson";
   import { geoNaturalEarth1, geoPath } from "d3-geo";
   import { feature } from "topojson-client";
   import type { Topology } from "topojson-specification";
+  import { t } from "./i18n.svelte";
 
   interface Props {
     /** Bottles per world-map country name. */
@@ -55,9 +56,9 @@
   }
 </script>
 
-<div class="map" role="group" aria-label="Karte" bind:this={box} onpointerleave={() => (tip = null)}>
+<div class="map" role="group" aria-label={t("stats.map")} bind:this={box} onpointerleave={() => (tip = null)}>
   {#if countries.length}
-    <svg viewBox="0 0 {W} {H}" role="img" aria-label="Weltkarte">
+    <svg viewBox="0 0 {W} {H}" role="img" aria-label={t("stats.map")}>
       {#each countries as c (c.properties.name)}
         {@const name = c.properties.name}
         <path

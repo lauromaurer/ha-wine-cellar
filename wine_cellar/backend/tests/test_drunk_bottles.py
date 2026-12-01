@@ -58,3 +58,18 @@ def test_drunk_bottles_are_listed_newest_first(tmp_path: Path) -> None:
     client.post(f"/api/bottles/{second}/finish", headers=LAURO)
 
     assert [b["id"] for b in drunk(client)] == [second, first]
+
+
+def test_opened_and_drunk_bottles_carry_country_and_region_for_the_filters(tmp_path: Path) -> None:
+    client = client_for(tmp_path)
+    wine = {**CHIANTI, "country": "Italien", "region": "Toskana"}
+    _, first = open_one(client, wine)
+    _, second = open_one(client, wine)
+    client.post(f"/api/bottles/{first}/finish", headers=LAURO)
+
+    [still_open] = client.get("/api/bottles/opened").json()
+    [finished] = drunk(client)
+
+    assert still_open["id"] == second
+    assert (still_open["country"], still_open["region"]) == ("Italien", "Toskana")
+    assert (finished["country"], finished["region"]) == ("Italien", "Toskana")

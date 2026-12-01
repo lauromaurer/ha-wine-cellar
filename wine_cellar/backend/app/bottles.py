@@ -40,6 +40,8 @@ class OpenedBottle(BaseModel):
     name: str
     vintage: int | None
     type: WineType
+    country: str
+    region: str
     label_url: str | None
 
 
@@ -55,6 +57,8 @@ class DrunkBottle(BaseModel):
     name: str
     vintage: int | None
     type: WineType
+    country: str
+    region: str
     label_url: str | None
 
 
@@ -128,7 +132,7 @@ def bottle_exists(conn: sqlite3.Connection, bottle_id: int) -> bool:
 def list_opened(conn: sqlite3.Connection) -> list[OpenedBottle]:
     rows = conn.execute(
         """SELECT b.id, b.wine_id, b.size_ml, b.opened_at, b.opened_by,
-                  w.producer, w.name, w.vintage, w.type, w.label_image
+                  w.producer, w.name, w.vintage, w.type, w.country, w.region, w.label_image
            FROM bottle b JOIN wine w ON w.id = b.wine_id
            WHERE b.state = 'opened' ORDER BY b.opened_at DESC, b.id DESC"""
     )
@@ -144,7 +148,7 @@ def list_drunk(conn: sqlite3.Connection) -> list[DrunkBottle]:
     """Finished Bottles, newest first; when and by whom comes from the 'finished' Event."""
     rows = conn.execute(
         """SELECT b.id, b.wine_id, b.size_ml, e.at AS finished_at, e.by_user AS finished_by,
-                  w.producer, w.name, w.vintage, w.type, w.label_image
+                  w.producer, w.name, w.vintage, w.type, w.country, w.region, w.label_image
            FROM bottle b
            JOIN wine w ON w.id = b.wine_id
            JOIN event e ON e.id = (SELECT MAX(id) FROM event

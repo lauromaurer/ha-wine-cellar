@@ -82,6 +82,8 @@ export interface OpenedBottle {
   name: string;
   vintage: number | null;
   type: WineType;
+  country: string;
+  region: string;
   label_url: string | null;
 }
 
@@ -96,6 +98,8 @@ export interface DrunkBottle {
   name: string;
   vintage: number | null;
   type: WineType;
+  country: string;
+  region: string;
   label_url: string | null;
 }
 
@@ -280,7 +284,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
-/** Statistics (#9): wines with stock, and bottles added/finished per month and type. */
+/** Statistics (#9): wines with stock, and bottles added/finished per month, type and country. */
 export interface StockRow {
   wine_id: number;
   producer: string;
@@ -295,6 +299,7 @@ export interface StockRow {
 export interface MonthRow {
   month: string; // "YYYY-MM"
   type: WineType;
+  country: string;
   added: number;
   finished: number;
 }

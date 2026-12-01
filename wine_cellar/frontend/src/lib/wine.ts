@@ -1,7 +1,7 @@
 import type { WineType } from "./api";
 import { i18n } from "./i18n.svelte";
 
-export const WINE_TYPES: WineType[] = ["red", "white", "rose", "sparkling", "sweet"];
+export { WINE_TYPES } from "./wineTypes";
 
 /** The usual bottle (0.75 l), preselected everywhere. */
 export const DEFAULT_SIZE_ML = 750;
