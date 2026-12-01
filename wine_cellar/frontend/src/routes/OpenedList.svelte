@@ -1,8 +1,16 @@
 <script lang="ts">
+  // Opened tab: bottles open right now, to put back or finish; same toolbar and views
+  // as the Wines tab.
+  import type { WineType } from "../lib/api";
+  import BottleCards from "../lib/BottleCards.svelte";
   import BottleLine from "../lib/BottleLine.svelte";
+  import BottleTable from "../lib/BottleTable.svelte";
   import { t } from "../lib/i18n.svelte";
+  import { filterBottles, placesOf, type BottleItem } from "../lib/listFilter";
+  import ListToolbar from "../lib/ListToolbar.svelte";
   import { moveOpened, opened, refreshOpened } from "../lib/opened.svelte";
   import { formatWhen } from "../lib/wine";
+  import { listViews } from "../lib/wineView.svelte";
 
   // App.svelte reloads the list on every page change, this page included.
   let busy = $state<number | null>(null);
@@ -22,7 +30,22 @@
     }
   }
 
+  let q = $state("");
+  let type = $state<WineType | null>(null);
+  let place = $state("");
+
+  const items = $derived<BottleItem[]>(opened.bottles.map((b) => ({ ...b, at: b.opened_at, by: b.opened_by })));
+  const places = $derived(placesOf(items, place));
+  const shown = $derived(filterBottles(items, q, type, place));
+
+  const note = (b: BottleItem) =>
+    b.by ? t("opened.when", { when: formatWhen(b.at), user: b.by }) : t("opened.whenNoUser", { when: formatWhen(b.at) });
 </script>
+
+{#snippet actions(bottle: BottleItem)}
+  <button onclick={() => move(bottle.id, "putBack")} disabled={busy !== null}>↩ {t("opened.putBack")}</button>
+  <button class="primary" onclick={() => move(bottle.id, "finish")} disabled={busy !== null}>✓ {t("opened.finish")}</button>
+{/snippet}
 
 <h2 class="page-title">{t("opened.title")}</h2>
 
@@ -30,35 +53,36 @@
   <p class="error" role="alert">
     {t("load.error")} <button class="link" onclick={refreshOpened}>{t("load.retry")}</button>
   </p>
-{:else if opened.loaded && opened.bottles.length === 0}
+{:else if opened.loaded && items.length === 0}
   <p class="muted empty">{t("opened.empty")}</p>
-{:else}
+{:else if opened.loaded}
   {#if failed}<p class="error" role="alert">{t("opened.error")}</p>{/if}
-  <ul class="bottles">
-    {#each opened.bottles as bottle (bottle.id)}
-      <li>
-        <BottleLine
-          {bottle}
-          note={bottle.opened_by
-            ? t("opened.when", { when: formatWhen(bottle.opened_at), user: bottle.opened_by })
-            : t("opened.whenNoUser", { when: formatWhen(bottle.opened_at) })}
-        />
-        <div class="actions">
-          <button onclick={() => move(bottle.id, "putBack")} disabled={busy !== null}>
-            ↩ {t("opened.putBack")}
-          </button>
-          <button class="primary" onclick={() => move(bottle.id, "finish")} disabled={busy !== null}>
-            ✓ {t("opened.finish")}
-          </button>
-        </div>
-      </li>
-    {/each}
-  </ul>
+  <ListToolbar tab="opened" bind:q bind:type bind:place {places} />
+  {#if shown.length === 0}
+    <p class="muted empty">{t("list.emptyFilteredBottles")}</p>
+  {:else}
+    <p class="muted summary">{t("list.bottleCount", { count: shown.length })}</p>
+    {#if listViews.opened === "cards"}
+      <BottleCards items={shown} {note} {actions} />
+    {:else if listViews.opened === "table"}
+      <BottleTable items={shown} atLabel={t("table.openedAt")} {actions} />
+    {:else}
+      <ul class="bottles">
+        {#each shown as bottle (bottle.id)}
+          <li>
+            <BottleLine {bottle} note={note(bottle)} />
+            <div class="actions">{@render actions(bottle)}</div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  {/if}
 {/if}
 
 <style>
   .page-title { margin: 0 0 12px; font-size: 1.4rem; }
   .empty { text-align: center; padding: 48px 0; }
+  .summary { font-size: 0.9rem; margin: 0 0 8px; }
   .bottles { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   li {
     display: grid; gap: 12px; padding: 14px 16px;

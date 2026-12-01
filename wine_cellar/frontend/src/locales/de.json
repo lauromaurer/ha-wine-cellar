@@ -309,5 +309,12 @@
   "stats.byCountry": "Nach Land",
   "stats.byRegion": "Nach Region",
   "stats.noHistory": "Noch kein Verlauf.",
-  "stats.winesFrom": "Weine aus {country}"
+  "stats.winesFrom": "Weine aus {country}",
+  "window.all": "Jedes Trinkfenster",
+  "list.bottleCount": "{count} {count|Flasche|Flaschen}",
+  "list.emptyFilteredBottles": "Keine Flaschen gefunden.",
+  "table.openedAt": "Geöffnet am",
+  "table.finishedAt": "Ausgetrunken am",
+  "table.by": "Von",
+  "table.actions": "Aktionen"
 }

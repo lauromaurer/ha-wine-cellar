@@ -1,14 +1,20 @@
-// How the Wines tab shows the wines: list, cards or table. Remembered per device.
+// How the Wines, Opened and Drunk tabs show their items: list, cards or table.
+// Remembered per tab and per device.
 import type { Wine } from "./api";
 
 export type WineView = "list" | "cards" | "table";
 export const WINE_VIEWS: WineView[] = ["list", "cards", "table"];
 
-const STORAGE_KEY = "wine_cellar.wine_view";
+export type ListTab = "wines" | "opened" | "drunk";
+const STORAGE_KEYS: Record<ListTab, string> = {
+  wines: "wine_cellar.wine_view", // the name from before the other tabs had views
+  opened: "wine_cellar.opened_view",
+  drunk: "wine_cellar.drunk_view",
+};
 
-function saved(): WineView {
+function saved(tab: ListTab): WineView {
   try {
-    const value = localStorage.getItem(STORAGE_KEY);
+    const value = localStorage.getItem(STORAGE_KEYS[tab]);
     if (value && (WINE_VIEWS as string[]).includes(value)) return value as WineView;
   } catch {
     // Private mode or blocked storage: fall back to the list.
@@ -16,12 +22,16 @@ function saved(): WineView {
   return "list";
 }
 
-export const wineView = $state<{ current: WineView }>({ current: saved() });
+export const listViews = $state<Record<ListTab, WineView>>({
+  wines: saved("wines"),
+  opened: saved("opened"),
+  drunk: saved("drunk"),
+});
 
-export function setWineView(view: WineView): void {
-  wineView.current = view;
+export function setListView(tab: ListTab, view: WineView): void {
+  listViews[tab] = view;
   try {
-    localStorage.setItem(STORAGE_KEY, view);
+    localStorage.setItem(STORAGE_KEYS[tab], view);
   } catch {
     // Not remembered, but the view still changes.
   }

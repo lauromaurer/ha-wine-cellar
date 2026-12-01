@@ -309,5 +309,12 @@
   "stats.byCountry": "By country",
   "stats.byRegion": "By region",
   "stats.noHistory": "No history yet.",
-  "stats.winesFrom": "Wines from {country}"
+  "stats.winesFrom": "Wines from {country}",
+  "window.all": "Any window",
+  "list.bottleCount": "{count} {count|bottle|bottles}",
+  "list.emptyFilteredBottles": "No bottles found.",
+  "table.openedAt": "Opened",
+  "table.finishedAt": "Finished",
+  "table.by": "By",
+  "table.actions": "Actions"
 }
