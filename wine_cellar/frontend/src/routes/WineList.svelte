@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type Wine, type WineType } from "../lib/api";
   import { t } from "../lib/i18n.svelte";
+  import { DRINK_WINDOWS, inWindow, type DrinkWindow } from "../lib/drinkWindow";
   import TypeDot from "../lib/TypeDot.svelte";
   import { WINE_TYPES } from "../lib/wine";
   import WineCards from "../lib/WineCards.svelte";
@@ -35,8 +36,42 @@
     }
   }
 
-  const bottles = $derived(wines.reduce((sum, w) => sum + w.bottle_count, 0));
-  const filtering = $derived(q !== "" || type !== null);
+  // Drinking window and country/region filter in the browser, on what the server sent.
+  let drinkWindow = $state<DrinkWindow | null>(null);
+  /** "" = everywhere, "Frankreich" = a country, "Frankreich\tBordeaux" = a region in it. */
+  let place = $state("");
+  const year = new Date().getFullYear();
+
+  /** Countries with their regions, from the wines in the list (the chosen place always stays). */
+  const places = $derived.by(() => {
+    const map = new Map<string, Set<string>>();
+    for (const w of wines) {
+      if (!w.country) continue;
+      if (!map.has(w.country)) map.set(w.country, new Set());
+      if (w.region) map.get(w.country)!.add(w.region);
+    }
+    const [c, r] = place.split("\t");
+    if (c && !map.has(c)) map.set(c, new Set());
+    if (r) map.get(c)!.add(r);
+    const byName = (a: string, b: string) => a.localeCompare(b, "de-CH");
+    return [...map].sort(([a], [b]) => byName(a, b)).map(([country, regions]) => ({
+      country,
+      regions: [...regions].sort(byName),
+    }));
+  });
+
+  const shown = $derived.by(() => {
+    const [country, region] = place.split("\t");
+    return wines.filter(
+      (w) =>
+        (!drinkWindow || inWindow(w, drinkWindow, year)) &&
+        (!country || w.country === country) &&
+        (!region || w.region === region),
+    );
+  });
+
+  const bottles = $derived(shown.reduce((sum, w) => sum + w.bottle_count, 0));
+  const filtering = $derived(q !== "" || type !== null || drinkWindow !== null || place !== "");
 </script>
 
 {#if toReview}
@@ -76,26 +111,47 @@
       </button>
     {/each}
   </div>
+  <div class="chips" role="group" aria-label={t("window.label")}>
+    <button class="chip" aria-pressed={drinkWindow === null} onclick={() => (drinkWindow = null)}>{t("list.all")}</button>
+    {#each DRINK_WINDOWS as w (w)}
+      <button class="chip" aria-pressed={drinkWindow === w} onclick={() => (drinkWindow = drinkWindow === w ? null : w)}>
+        {t(`window.${w}`)}
+      </button>
+    {/each}
+    {#if places.length}
+      <select class="place" class:active={place !== ""} bind:value={place} aria-label={t("place.label")}>
+        <option value="">{t("place.all")}</option>
+        {#each places as p (p.country)}
+          <optgroup label={p.country}>
+            <option value={p.country}>{t("place.wholeCountry", { country: p.country })}</option>
+            {#each p.regions as region (region)}
+              <option value={`${p.country}\t${region}`}>{region}</option>
+            {/each}
+          </optgroup>
+        {/each}
+      </select>
+    {/if}
+  </div>
 </div>
 
 {#if failed}
   <p class="error" role="alert">
     {t("load.error")} <button class="link" onclick={() => load(q, type)}>{t("load.retry")}</button>
   </p>
-{:else if loaded && wines.length === 0}
+{:else if loaded && shown.length === 0}
   <div class="empty">
     <p class="muted">{filtering ? t("list.emptyFiltered") : t("list.empty")}</p>
     {#if !filtering}<a class="button primary" href="#/add">{t("list.addFirst")}</a>{/if}
   </div>
-{:else if wines.length}
-  <p class="muted summary">{t("list.summary", { wines: wines.length, bottles })}</p>
+{:else if shown.length}
+  <p class="muted summary">{t("list.summary", { wines: shown.length, bottles })}</p>
   {#if wineView.current === "cards"}
-    <WineCards {wines} />
+    <WineCards wines={shown} />
   {:else if wineView.current === "table"}
-    <WineTable {wines} />
+    <WineTable wines={shown} />
   {:else}
   <ul class="wines">
-    {#each wines as wine (wine.id)}
+    {#each shown as wine (wine.id)}
       <li>
         <a href="#/wine/{wine.id}">
           {#if wine.label_url}
@@ -142,6 +198,8 @@
   .chips { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
   .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; min-height: 40px; border-radius: 20px; padding: 0 14px; }
   .chip[aria-pressed="true"] { border-color: var(--wine); background: var(--wine-soft); font-weight: 600; }
+  .place { flex: none; width: auto; min-height: 40px; border-radius: 20px; padding: 0 14px; }
+  .place.active { border-color: var(--wine); background: var(--wine-soft); font-weight: 600; }
   .summary { font-size: 0.9rem; margin: 0 0 8px; }
   .wines { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   .wines a {

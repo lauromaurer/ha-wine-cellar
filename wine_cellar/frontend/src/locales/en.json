@@ -268,5 +268,13 @@
   "table.region": "Region",
   "table.window": "Drinking window",
   "table.cellar": "In cellar",
-  "table.opened": "Opened"
+  "table.opened": "Opened",
+  "window.label": "Drinking window",
+  "window.ready": "Ready",
+  "window.soon": "Drink soon",
+  "window.keep": "Keep",
+  "window.past": "Past its best",
+  "place.label": "Country or region",
+  "place.all": "All countries",
+  "place.wholeCountry": "{country} (whole country)"
 }

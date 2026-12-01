@@ -268,5 +268,13 @@
   "table.region": "Region",
   "table.window": "Trinkfenster",
   "table.cellar": "Im Keller",
-  "table.opened": "Geöffnet"
+  "table.opened": "Geöffnet",
+  "window.label": "Trinkfenster",
+  "window.ready": "Trinkreif",
+  "window.soon": "Bald austrinken",
+  "window.keep": "Noch lagern",
+  "window.past": "Drüber",
+  "place.label": "Land oder Region",
+  "place.all": "Alle Länder",
+  "place.wholeCountry": "{country} (ganzes Land)"
 }
