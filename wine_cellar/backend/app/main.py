@@ -1,6 +1,7 @@
 """FastAPI application: JSON API under /api, the built frontend everywhere else."""
 
 import asyncio
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ import httpx2
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.types import Scope
 
 from app.ai import AiService, AiServiceConfig, AiSettingsStore
 from app.ai_settings import build_router as ai_settings_router
@@ -30,6 +32,29 @@ from app.system_check import Check, run_system_check
 from app.users import AdminCheck, everyone_is_admin, ha_admin_check
 from app.wines import build_router as wines_router
 from app.wines import reset_pending_profiles
+
+
+class FrontendFiles(StaticFiles):
+    """The built frontend, with cache rules that make app updates show up at once.
+
+    Files in assets/ carry a content hash in their name (a new build, new names), so
+    browsers may keep them for good. Everything else (index.html) must be revalidated
+    on every load; otherwise a browser can show the old app after an update.
+    """
+
+    def file_response(
+        self,
+        full_path: str | os.PathLike[str],
+        stat_result: os.stat_result,
+        scope: Scope,
+        status_code: int = 200,
+    ) -> Response:
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        fingerprinted = Path(full_path).parent.name == "assets"
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable" if fingerprinted else "no-cache"
+        )
+        return response
 
 
 @dataclass(frozen=True)
@@ -124,7 +149,7 @@ def create_app(
     # frontend are relative, which keeps them working under the Ingress prefix.
     app.mount(
         "/",
-        StaticFiles(directory=settings.static_dir, html=True, check_dir=False),
+        FrontendFiles(directory=settings.static_dir, html=True, check_dir=False),
         name="frontend",
     )
     return app

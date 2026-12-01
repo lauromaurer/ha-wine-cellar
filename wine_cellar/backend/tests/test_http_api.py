@@ -34,6 +34,21 @@ def test_serves_frontend_page_and_assets(tmp_path: Path) -> None:
     assert "console.log" in asset.text
 
 
+def test_page_is_always_revalidated_and_fingerprinted_assets_are_cached_for_good(tmp_path: Path) -> None:
+    """After an app update every browser must get the new page (which names the new assets)."""
+    (tmp_path / "index.html").write_text("<h1>Weinkeller</h1>")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "index-AbC123.js").write_text("console.log('hi')")
+    client = make_client(tmp_path)
+
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert client.get("/index.html").headers["cache-control"] == "no-cache"
+    assert client.get("/assets/index-AbC123.js").headers["cache-control"] == (
+        "public, max-age=31536000, immutable"
+    )
+    assert "cache-control" not in client.get("/api/health").headers
+
+
 def test_unknown_api_path_is_404_not_the_page(tmp_path: Path) -> None:
     (tmp_path / "index.html").write_text("<h1>Weinkeller</h1>")
 
