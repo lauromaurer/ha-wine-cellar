@@ -38,8 +38,6 @@
     b.by ? t("drunk.when", { when: formatWhen(b.at), user: b.by }) : t("drunk.whenNoUser", { when: formatWhen(b.at) });
 </script>
 
-<h2 class="page-title">{t("drunk.title")}</h2>
-
 {#if failed}
   <p class="error" role="alert">
     {t("load.error")} <button class="link" onclick={load}>{t("load.retry")}</button>
@@ -67,7 +65,6 @@
 {/if}
 
 <style>
-  .page-title { margin: 0 0 12px; font-size: 1.4rem; }
   .empty { text-align: center; padding: 48px 0; }
   .summary { font-size: 0.9rem; margin: 0 0 8px; }
   .bottles { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }

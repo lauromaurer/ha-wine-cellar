@@ -316,6 +316,5 @@
   "table.openedAt": "Geöffnet am",
   "table.finishedAt": "Ausgetrunken am",
   "table.by": "Von",
-  "table.actions": "Aktionen",
-  "nav.drunkShort": "Getrunken"
+  "table.actions": "Aktionen"
 }

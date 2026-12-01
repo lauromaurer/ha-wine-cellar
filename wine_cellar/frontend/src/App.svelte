@@ -2,7 +2,6 @@
   import { api } from "./lib/api";
   import { i18n, LANGS, setLang, t } from "./lib/i18n.svelte";
   import { opened, refreshOpened } from "./lib/opened.svelte";
-  import PrototypeSwitcher from "./lib/PrototypeSwitcher.svelte";
   import { router } from "./lib/router.svelte";
   import TabBar from "./lib/TabBar.svelte";
   import AiSettings from "./routes/AiSettings.svelte";
@@ -30,9 +29,8 @@
   /** Top-level pages (tabs) get the add button; sub-pages get a back button. */
   const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened" || route.name === "drunk" || route.name === "stats");
 
-  // PROTOTYPE (tab bar on the iPhone): ?tabs=icons | short, development builds only.
-  const TAB_VARIANTS: [string, string][] = [["icons", "A · Nur Icons"], ["short", "B · Getrunken"]];
-  const tabVariant = import.meta.env.DEV ? (new URLSearchParams(location.search).get("tabs") ?? "icons") : "";
+  /** The current tab's title, below the icon tab bar. */
+  const TAB_TITLES = { wines: "nav.wines", cellar: "nav.cellar", opened: "opened.title", drunk: "drunk.title", stats: "nav.stats" };
 
   // Keep the Opened badge current: bottles may be opened on another device.
   $effect(() => {
@@ -66,7 +64,8 @@
     </nav>
   </header>
 
-  <TabBar variant={tabVariant} />
+  <TabBar />
+  {#if onTab}<h2 class="page-title">{t(TAB_TITLES[router.tab])}</h2>{/if}
 
   {#if route.name === "cellar"}
     <Cellar {isAdmin} />
@@ -109,7 +108,6 @@
     <a href="#/system">{t("nav.system")}</a>
     {#if version}<span>{t("app.version", { version })}</span>{/if}
   </footer>
-  <PrototypeSwitcher variants={TAB_VARIANTS} current={tabVariant} />
 </main>
 
 <style>

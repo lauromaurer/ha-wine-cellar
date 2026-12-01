@@ -47,8 +47,6 @@
   <button class="primary" onclick={() => move(bottle.id, "finish")} disabled={busy !== null}>✓ {t("opened.finish")}</button>
 {/snippet}
 
-<h2 class="page-title">{t("opened.title")}</h2>
-
 {#if opened.failed}
   <p class="error" role="alert">
     {t("load.error")} <button class="link" onclick={refreshOpened}>{t("load.retry")}</button>
@@ -80,7 +78,6 @@
 {/if}
 
 <style>
-  .page-title { margin: 0 0 12px; font-size: 1.4rem; }
   .empty { text-align: center; padding: 48px 0; }
   .summary { font-size: 0.9rem; margin: 0 0 8px; }
   .bottles { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }

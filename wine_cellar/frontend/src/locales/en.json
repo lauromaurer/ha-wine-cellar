@@ -316,6 +316,5 @@
   "table.openedAt": "Opened",
   "table.finishedAt": "Finished",
   "table.by": "By",
-  "table.actions": "Actions",
-  "nav.drunkShort": "Drunk"
+  "table.actions": "Actions"
 }
