@@ -1,6 +1,7 @@
 // Tiny i18n: every UI text comes from locales/<lang>.json, never hard-coded.
 import de from "../locales/de.json";
 import en from "../locales/en.json";
+import { format } from "./format";
 
 const messages = { de, en } satisfies Record<string, Record<string, string>>;
 export type Lang = keyof typeof messages;
@@ -47,9 +48,9 @@ export function setLang(lang: Lang): void {
   }
 }
 
-/** Look up a text; `{name}` placeholders are filled from `params`. */
+/** Look up a text and fill it (see format: `{name}`, `{name|one|other}`). */
 export function t(key: string, params: Record<string, string | number> = {}): string {
   const table: Record<string, string> = messages[i18n.lang];
   const text = table[key] ?? (messages.en as Record<string, string>)[key] ?? key;
-  return text.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name] ?? `{${name}}`));
+  return format(text, params);
 }
