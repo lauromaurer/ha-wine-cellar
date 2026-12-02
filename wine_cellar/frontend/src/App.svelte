@@ -3,6 +3,7 @@
   import { i18n, LANGS, setLang, t } from "./lib/i18n.svelte";
   import { opened, refreshOpened } from "./lib/opened.svelte";
   import { router } from "./lib/router.svelte";
+  import PairingSheet from "./lib/PairingSheet.svelte";
   import TabBar from "./lib/TabBar.svelte";
   import AiSettings from "./routes/AiSettings.svelte";
   import CaptureList from "./routes/CaptureList.svelte";
@@ -29,6 +30,9 @@
   /** Top-level pages (tabs) get the add button; sub-pages get a back button. */
   const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened" || route.name === "drunk" || route.name === "stats");
 
+  /** The "Was passt dazu?" pop-up (module 3). */
+  let pairing = $state(false);
+
   /** The current tab's title, below the icon tab bar. */
   const TAB_TITLES = { wines: "nav.wines", cellar: "nav.cellar", opened: "opened.title", drunk: "drunk.title", stats: "nav.stats" };
 
@@ -49,7 +53,14 @@
     </a>
     <nav>
       {#if onTab}
-        <a class="button primary" href="#/add">+ {t("nav.add")}</a>
+        <button class="icon pair" onclick={() => (pairing = true)} aria-label={t("pairing.open")} title={t("pairing.open")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8Z M18.5 14.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8Z" />
+          </svg>
+        </button>
+        <a class="button primary icon" href="#/add" aria-label={t("nav.add")} title={t("nav.add")}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        </a>
       {:else}
         <button onclick={() => history.back()}>‹ {t("nav.back")}</button>
       {/if}
@@ -65,6 +76,7 @@
   </header>
 
   <TabBar />
+  {#if pairing}<PairingSheet onclose={() => (pairing = false)} />{/if}
   {#if onTab}<h2 class="page-title">{t(TAB_TITLES[router.tab])}</h2>{/if}
 
   {#if route.name === "cellar"}
@@ -113,7 +125,10 @@
 <style>
   header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
   header nav { display: flex; gap: 8px; align-items: center; }
-  .icon { padding: 0; width: 48px; }
+  .icon { padding: 0; width: 48px; display: inline-grid; place-items: center; }
+  .primary.icon svg { stroke-width: 2.4; stroke-linecap: round; }
+  .pair { background: var(--wine-soft); border-color: var(--wine-soft); color: var(--wine); }
+  .pair svg { fill: currentColor; stroke: none; }
   .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
   .page-title { margin: 0 0 12px; font-size: 1.4rem; }
   .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }

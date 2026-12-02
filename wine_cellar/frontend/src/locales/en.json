@@ -316,5 +316,19 @@
   "table.openedAt": "Opened",
   "table.finishedAt": "Finished",
   "table.by": "By",
-  "table.actions": "Actions"
+  "table.actions": "Actions",
+  "pairing.open": "What goes with it?",
+  "pairing.title": "What goes with it?",
+  "pairing.placeholder": "What are you eating? e.g. fish with lemon butter",
+  "pairing.chips": "Quick picks",
+  "pairing.ask": "Suggest a wine",
+  "pairing.comingSoon": "Suggestions come in the next step.",
+  "pairing.chip.fish": "Fish",
+  "pairing.chip.meat": "Meat",
+  "pairing.chip.poultry": "Poultry",
+  "pairing.chip.cheese": "Cheese",
+  "pairing.chip.pasta": "Pasta",
+  "pairing.chip.vegetarian": "Vegetarian",
+  "pairing.chip.apero": "Apéritif",
+  "pairing.chip.dessert": "Dessert"
 }

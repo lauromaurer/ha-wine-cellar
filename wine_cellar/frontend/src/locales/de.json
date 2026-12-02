@@ -316,5 +316,19 @@
   "table.openedAt": "Geöffnet am",
   "table.finishedAt": "Ausgetrunken am",
   "table.by": "Von",
-  "table.actions": "Aktionen"
+  "table.actions": "Aktionen",
+  "pairing.open": "Was passt dazu?",
+  "pairing.title": "Was passt dazu?",
+  "pairing.placeholder": "Was gibt es zu essen? z. B. Fisch mit Zitronenbutter",
+  "pairing.chips": "Schnellauswahl",
+  "pairing.ask": "Wein vorschlagen",
+  "pairing.comingSoon": "Die Vorschläge kommen im nächsten Schritt.",
+  "pairing.chip.fish": "Fisch",
+  "pairing.chip.meat": "Fleisch",
+  "pairing.chip.poultry": "Geflügel",
+  "pairing.chip.cheese": "Käse",
+  "pairing.chip.pasta": "Pasta",
+  "pairing.chip.vegetarian": "Vegetarisch",
+  "pairing.chip.apero": "Apéro",
+  "pairing.chip.dessert": "Dessert"
 }
