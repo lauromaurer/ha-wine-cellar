@@ -330,5 +330,6 @@
   "pairing.chip.pasta": "Pasta",
   "pairing.chip.vegetarian": "Vegetarisch",
   "pairing.chip.apero": "Apéro",
-  "pairing.chip.dessert": "Dessert"
+  "pairing.chip.dessert": "Dessert",
+  "pairing.intro": "Die KI schlägt dir zu deinem Gericht passende Weine aus deinem Keller vor, mit Geschmack, Begründung und einer kleinen Faustregel. Dabei achtet sie auf das Trinkfenster."
 }

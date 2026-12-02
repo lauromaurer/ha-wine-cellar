@@ -29,6 +29,7 @@
 </script>
 
 <Sheet title={t("pairing.title")} {onclose}>
+  <p class="intro">{t("pairing.intro")}</p>
   <form class="ask" onsubmit={(e) => { e.preventDefault(); ask(); }}>
     <textarea
       rows="2"
@@ -58,6 +59,7 @@
 </Sheet>
 
 <style>
+  .intro { margin: -4px 0 14px; color: var(--muted); font-size: 0.95rem; line-height: 1.45; }
   .ask { display: grid; gap: 14px; }
   textarea { width: 100%; resize: vertical; min-height: 3.2em; font: inherit; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }

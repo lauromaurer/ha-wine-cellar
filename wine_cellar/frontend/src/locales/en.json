@@ -330,5 +330,6 @@
   "pairing.chip.pasta": "Pasta",
   "pairing.chip.vegetarian": "Vegetarian",
   "pairing.chip.apero": "Apéritif",
-  "pairing.chip.dessert": "Dessert"
+  "pairing.chip.dessert": "Dessert",
+  "pairing.intro": "The AI suggests wines from your cellar to go with your dish, with how they taste, why they fit and a small rule of thumb. It takes the drinking window into account."
 }
