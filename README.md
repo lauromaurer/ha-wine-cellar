@@ -3,7 +3,7 @@
 A Home Assistant app (formerly "add-on") to manage a home wine cellar:
 inventory, a 2D view of the real racks, and AI wine pairing from your own bottles.
 
-> Status: **0.3.0 beta**. Cellar list, capture and quick capture with AI label reading and wine profiles, AI settings, cellar view with racks and boxes, open and drunk bottles, filters and statistics. Pairing follows.
+> Status: **0.4.0 beta**. Cellar list, capture and quick capture with AI label reading and wine profiles, AI settings, cellar view with racks and boxes, open and drunk bottles, filters and statistics, AI wine pairing. Ratings follow.
 
 ## Install
 

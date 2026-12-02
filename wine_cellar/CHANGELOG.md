@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0b1 (beta)
+
+Pairing (module 3): "What goes with it?"
+
+- New button in the header (fork and knife with an AI sparkle): say or type what you eat, or tap
+  quick choices (fish, meat, poultry, cheese, pasta, vegetarian, apéritif, dessert)
+- The AI suggests up to three wines from your cellar, each with how it tastes, why it fits and a
+  rule of thumb; it prefers wines that are ready to drink. Open bottles are not suggested
+- Per suggestion: where the bottles lie, "Open" (opens one bottle) and "Show in cellar" (the
+  cellar view with that wine's bottles highlighted)
+- The add button in the header is now a + icon
+- Updates show up at once: the browser no longer keeps the old app after an update
+
 ## 0.3.0b2 (beta)
 
 Filters, statistics and a tab bar that fits the iPhone.
