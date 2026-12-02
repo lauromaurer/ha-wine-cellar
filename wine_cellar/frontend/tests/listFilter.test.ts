@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filterBottles, matchesPlace, matchesText, placesOf, sortBottles, type BottleItem } from "../src/lib/listFilter.ts";
+import { filterBottles, matchesPlace, matchesRating, matchesText, placesOf, sortBottles, type BottleItem } from "../src/lib/listFilter.ts";
 
 function bottle(over: Partial<BottleItem>): BottleItem {
   return {
@@ -69,4 +69,14 @@ test("filterBottles combines search, type and place", () => {
 test("sorting by rating: best first, unrated bottles last", () => {
   const items = [bottle({ id: 1, rating: 3 }), bottle({ id: 2, rating: null }), bottle({ id: 3, rating: 5 })];
   assert.deepEqual(sortBottles(items, "rating", false).map((b) => b.id), [3, 1, 2]);
+});
+
+test("stars filter: at least that many stars, or only unrated", () => {
+  const items = [bottle({ id: 1, rating: 5 }), bottle({ id: 2, rating: 4 }), bottle({ id: 3, rating: 2 }), bottle({ id: 4 })];
+  const ids = (f: Parameters<typeof matchesRating>[1]) => items.filter((b) => matchesRating(b, f)).map((b) => b.id);
+  assert.deepEqual(ids(null), [1, 2, 3, 4]);
+  assert.deepEqual(ids(5), [1]);
+  assert.deepEqual(ids(4), [1, 2]);
+  assert.deepEqual(ids(3), [1, 2]);
+  assert.deepEqual(ids("none"), [4]);
 });

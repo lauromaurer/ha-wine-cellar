@@ -6,7 +6,7 @@
   import BottleRating from "../lib/BottleRating.svelte";
   import BottleTable from "../lib/BottleTable.svelte";
   import { t } from "../lib/i18n.svelte";
-  import { filterBottles, placesOf, type BottleItem } from "../lib/listFilter";
+  import { filterBottles, matchesRating, placesOf, RATING_FILTERS, type BottleItem, type RatingFilter } from "../lib/listFilter";
   import ListToolbar from "../lib/ListToolbar.svelte";
   import { formatWhen } from "../lib/wine";
   import { listViews } from "../lib/wineView.svelte";
@@ -30,10 +30,11 @@
   let q = $state("");
   let type = $state<WineType | null>(null);
   let place = $state("");
+  let ratingFilter = $state<RatingFilter>(null);
 
   const items = $derived<BottleItem[]>(bottles.map((b) => ({ ...b, at: b.finished_at, by: b.finished_by })));
   const places = $derived(placesOf(items, place));
-  const shown = $derived(filterBottles(items, q, type, place));
+  const shown = $derived(filterBottles(items, q, type, place).filter((b) => matchesRating(b, ratingFilter)));
 
   /** A new rating goes into the list the items come from (#17). */
   function rated(saved: BottleRatingSaved): void {
@@ -55,7 +56,16 @@
 {:else if loaded && items.length === 0}
   <p class="muted empty">{t("drunk.empty")}</p>
 {:else if loaded}
-  <ListToolbar tab="drunk" bind:q bind:type bind:place {places} />
+  <ListToolbar tab="drunk" bind:q bind:type bind:place {places}>
+    {#snippet extra()}
+      <button class="chip" aria-pressed={ratingFilter === null} onclick={() => (ratingFilter = null)}>{t("rating.filterAll")}</button>
+      {#each RATING_FILTERS as f (f)}
+        <button class="chip" aria-pressed={ratingFilter === f} onclick={() => (ratingFilter = ratingFilter === f ? null : f)}>
+          {f === "none" ? t("rating.unrated") : f === 5 ? "★★★★★" : t("rating.atLeast", { stars: "★".repeat(f) })}
+        </button>
+      {/each}
+    {/snippet}
+  </ListToolbar>
   {#if shown.length === 0}
     <p class="muted empty">{t("list.emptyFilteredBottles")}</p>
   {:else}

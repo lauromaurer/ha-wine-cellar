@@ -66,9 +66,21 @@ export interface Bottle {
   box_name: string | null;
 }
 
+/** One rated Bottle of a Wine (#18). */
+export interface WineRating {
+  bottle_id: number;
+  rating: number;
+  note: string;
+  rated_by: string;
+  rated_at: string;
+}
+
 export interface WineDetail extends Wine {
   /** In the cellar only. */
   bottles: Bottle[];
+  /** Rated Bottles (opened or drunk), newest first; average stars, null = none yet. */
+  ratings: WineRating[];
+  rating_avg: number | null;
 }
 
 /** An opened Bottle (see GLOSSARY.md) with what the Opened tab shows of its Wine. */

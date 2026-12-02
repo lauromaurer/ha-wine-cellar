@@ -100,3 +100,13 @@ export function sortBottles(items: BottleItem[], key: BottleSortKey, ascending: 
 export function filterBottles(items: BottleItem[], query: string, type: WineType | null, place: Place): BottleItem[] {
   return items.filter((b) => (type === null || b.type === type) && matchesPlace(b, place) && matchesText(b, query));
 }
+
+/** The Drunk tab's stars filter (#18): null = all, 5/4/3 = at least that many stars, "none" = unrated. */
+export type RatingFilter = null | 5 | 4 | 3 | "none";
+export const RATING_FILTERS: Exclude<RatingFilter, null>[] = [5, 4, 3, "none"];
+
+export function matchesRating(item: { rating: number | null }, filter: RatingFilter): boolean {
+  if (filter === null) return true;
+  if (filter === "none") return item.rating === null;
+  return item.rating !== null && item.rating >= filter;
+}

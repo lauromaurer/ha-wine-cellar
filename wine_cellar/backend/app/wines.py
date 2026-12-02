@@ -73,8 +73,20 @@ class Bottle(BaseModel):
     box_name: str | None
 
 
+class WineRating(BaseModel):
+    """One rated Bottle of this Wine (#18): stars, note, who and when."""
+
+    bottle_id: int
+    rating: int
+    note: str
+    rated_by: str
+    rated_at: str
+
+
 class WineDetail(Wine):
     bottles: list[Bottle]  # in the cellar only
+    ratings: list[WineRating] = []  # rated Bottles (opened or drunk), newest first
+    rating_avg: float | None = None  # average stars, None = no rating yet
 
 
 _WINE_COLUMNS = "producer, name, vintage, type, country, region, grapes, price, notes"
@@ -158,7 +170,16 @@ def get_wine(conn: sqlite3.Connection, wine_id: int) -> WineDetail | None:
             (wine_id,),
         )
     ]
-    return WineDetail(**_to_wine(row).model_dump(), bottles=bottles)
+    ratings = [
+        WineRating(**dict(r))
+        for r in conn.execute(
+            """SELECT id AS bottle_id, rating, rating_note AS note, rated_by, rated_at FROM bottle
+               WHERE wine_id = ? AND rating IS NOT NULL ORDER BY rated_at DESC, id DESC""",
+            (wine_id,),
+        )
+    ]
+    average = round(sum(r.rating for r in ratings) / len(ratings), 1) if ratings else None
+    return WineDetail(**_to_wine(row).model_dump(), bottles=bottles, ratings=ratings, rating_avg=average)
 
 
 def create_wine(conn: sqlite3.Connection, wine: WineCreate, user: str) -> int:

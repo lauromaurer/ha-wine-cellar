@@ -362,5 +362,10 @@
   "rating.note": "Notiz zur Bewertung",
   "rating.notePlaceholder": "z. B. noch jung, in 3 Jahren nochmals",
   "rating.by": "bewertet von {user}",
-  "table.rating": "Bewertung"
+  "table.rating": "Bewertung",
+  "rating.title": "Bewertung",
+  "rating.average": "Ø {avg} aus {count} {count|Bewertung|Bewertungen}",
+  "rating.filterAll": "Alle Bewertungen",
+  "rating.unrated": "Unbewertet",
+  "rating.atLeast": "{stars} und mehr"
 }

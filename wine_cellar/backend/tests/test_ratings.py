@@ -83,3 +83,32 @@ def test_only_one_to_five_stars_and_a_short_note(tmp_path: Path) -> None:
     assert rate(client, bottle_id, 0).status_code == 422
     assert rate(client, bottle_id, 6).status_code == 422
     assert rate(client, bottle_id, 4, "x" * 301).status_code == 422
+
+
+def test_the_wine_page_shows_its_average_and_each_rating_newest_first(tmp_path: Path) -> None:
+    client = client_for(tmp_path)
+    wine_id = client.post("/api/wines", json=CHIANTI).json()["id"]  # 2 bottles
+    client.post(f"/api/wines/{wine_id}/open", headers=LAURO)
+    client.post(f"/api/wines/{wine_id}/open", headers=LAURO)
+    first, second = sorted(b["id"] for b in client.get("/api/bottles/opened").json())
+    rate(client, first, 3, "noch jung", headers=LAURO)
+    client.post(f"/api/bottles/{first}/finish", headers=LAURO)
+    rate(client, second, 4, headers=ANNA)
+
+    wine = client.get(f"/api/wines/{wine_id}").json()
+
+    assert wine["rating_avg"] == 3.5
+    assert [(r["bottle_id"], r["rating"], r["note"], r["rated_by"]) for r in wine["ratings"]] == [
+        (second, 4, "", "Anna"),
+        (first, 3, "noch jung", "Lauro"),
+    ]
+    assert all(r["rated_at"] for r in wine["ratings"])
+
+
+def test_a_wine_without_ratings_has_no_average(tmp_path: Path) -> None:
+    client = client_for(tmp_path)
+    wine_id = client.post("/api/wines", json=CHIANTI).json()["id"]
+
+    wine = client.get(f"/api/wines/{wine_id}").json()
+
+    assert (wine["rating_avg"], wine["ratings"]) == (None, [])

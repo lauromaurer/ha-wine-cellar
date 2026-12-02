@@ -8,8 +8,9 @@
   import LabelPhoto from "../lib/LabelPhoto.svelte";
   import PlacePicker from "../lib/PlacePicker.svelte";
   import ProfileCard from "../lib/ProfileCard.svelte";
+  import StarRating from "../lib/StarRating.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
-  import { bottleSummary, DEFAULT_SIZE_ML, formatSize } from "../lib/wine";
+  import { bottleSummary, DEFAULT_SIZE_ML, formatSize, formatWhen } from "../lib/wine";
 
   let { id }: { id: number } = $props();
 
@@ -162,6 +163,25 @@
       {#if wine.notes}<dt>{t("field.notes")}</dt><dd class="notes">{wine.notes}</dd>{/if}
     </dl>
 
+    {#if wine.ratings.length && wine.rating_avg !== null}
+      <section class="ratings" aria-label={t("rating.title")}>
+        <h3>
+          {t("rating.title")}
+          <StarRating value={Math.round(wine.rating_avg)} readonly size={18} />
+          <span class="muted">{t("rating.average", { avg: wine.rating_avg.toLocaleString(`${i18n.lang}-CH`), count: wine.ratings.length })}</span>
+        </h3>
+        <ul>
+          {#each wine.ratings as r (r.bottle_id)}
+            <li>
+              <StarRating value={r.rating} readonly size={14} />
+              {#if r.note}<span class="note">«{r.note}»</span>{/if}
+              <small class="muted">{r.rated_by ? `${r.rated_by} · ` : ""}{formatWhen(r.rated_at)}</small>
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+
     {#if wine.bottles.length}
       <ul class="places" aria-label={t("detail.places")}>
         {#each wine.bottles as bottle (bottle.id)}
@@ -220,6 +240,12 @@
 {/if}
 
 <style>
+  .ratings { margin: 4px 0 14px; }
+  .ratings h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1rem; }
+  .ratings h3 .muted { font-weight: 400; font-size: 0.9rem; }
+  .ratings ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .ratings li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .ratings .note { font-style: italic; }
   .fill { width: 100%; margin-bottom: 12px; }
   .fill-message { margin: -4px 0 12px; color: var(--muted); text-align: center; }
   header { display: flex; gap: 14px; align-items: center; margin-bottom: 16px; }
