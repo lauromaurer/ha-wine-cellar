@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0b1 (beta)
+
+Ratings and cellar value (module 4).
+
+- Rate a bottle with 1–5 stars while it is open, or later once it is drunk; tap a star again
+  to remove the rating. One rating per bottle (the last counts, shows who rated), with an
+  optional short note
+- Drunk tab: filter by stars (5, 4 and up, 3 and up, not rated); the table has a sortable
+  rating column
+- Wine page: average rating and every rating with note, who and when
+- Statistics: cellar value of the bottles in the cellar, from the price paid or else the AI's
+  price estimate; shows how much is estimated and how many bottles have no price
+
 ## 0.4.0b2 (beta)
 
 Pairing history.
