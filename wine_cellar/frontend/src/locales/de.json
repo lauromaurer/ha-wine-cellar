@@ -386,5 +386,12 @@
   "settings.aiEnabled.off": "Aus: Die App ruft keine KI auf. Weine werden von Hand erfasst; KI-Funktionen sind ausgegraut.",
   "aiOff.title": "KI ist ausgeschaltet",
   "aiOff.text": "Diese Funktion braucht die KI. Ein Administrator von Home Assistant kann sie einschalten: Zahnrad ⚙ oben rechts → Reiter «KI» → Schalter «KI verwenden».",
-  "aiOff.short": "KI ist ausgeschaltet (Einstellungen → KI)."
+  "aiOff.short": "KI ist ausgeschaltet (Einstellungen → KI).",
+  "data.export": "Exportieren",
+  "data.backup": "Sicherung (ZIP)",
+  "data.backupHint": "Alles in einer Datei: Weine, Flaschen, Bewertungen, Verlauf, Etikett-Fotos und KI-Einstellungen (ohne API-Schlüssel). Damit lässt sich der Keller später wiederherstellen.",
+  "data.backupButton": "Sicherung herunterladen",
+  "data.excel": "Excel-Liste",
+  "data.excelHint": "Zwei Tabellenblätter: Weine (mit Anzahl, Preis, Bewertung) und Flaschen (mit Ort, Status, Bewertung). Zum Ansehen, Drucken oder Weitergeben.",
+  "data.excelButton": "Excel herunterladen"
 }

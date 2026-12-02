@@ -17,6 +17,7 @@ from starlette.types import Scope
 
 from app.ai import AiService, AiServiceConfig, AiSettingsStore
 from app.ai_settings import build_router as ai_settings_router
+from app.backup import build_router as backup_router
 from app.bottles import build_router as bottles_router
 from app.capture import build_router as capture_router
 from app.cellar import LayoutRefused, refusal_response
@@ -139,6 +140,7 @@ def create_app(
     app.include_router(cellar_router(db, admin_check))
     app.include_router(stats_router(db))
     app.include_router(pairing_router(db, ai))
+    app.include_router(backup_router(db, ai, labels, settings.version, admin_check))
     app.add_exception_handler(LayoutRefused, refusal_response)
 
     @app.get("/api/health")

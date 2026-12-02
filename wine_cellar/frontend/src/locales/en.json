@@ -386,5 +386,12 @@
   "settings.aiEnabled.off": "Off: the app makes no AI calls. Wines are captured by hand; AI features are greyed out.",
   "aiOff.title": "AI is switched off",
   "aiOff.text": "This needs the AI. A Home Assistant administrator can switch it on: gear ⚙ at the top right → tab 'AI' → switch 'Use AI'.",
-  "aiOff.short": "AI is switched off (Settings → AI)."
+  "aiOff.short": "AI is switched off (Settings → AI).",
+  "data.export": "Export",
+  "data.backup": "Backup (ZIP)",
+  "data.backupHint": "Everything in one file: wines, bottles, ratings, history, label photos and AI settings (without the API key). Use it to restore the cellar later.",
+  "data.backupButton": "Download backup",
+  "data.excel": "Excel list",
+  "data.excelHint": "Two sheets: wines (with counts, price, rating) and bottles (with place, status, rating). To look at, print or share.",
+  "data.excelButton": "Download Excel"
 }

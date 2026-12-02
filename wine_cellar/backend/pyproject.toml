@@ -10,10 +10,15 @@ dependencies = [
     "anthropic>=1",
     "websockets>=15",
     "httpx2>=2.16",
+    "openpyxl>=3.1.5",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "mypy>=1.13"]
+dev = [
+    "pytest>=8",
+    "mypy>=1.13",
+    "types-openpyxl>=3.1.5.20261122",
+]
 
 [build-system]
 requires = ["hatchling"]

@@ -4,6 +4,7 @@
   import { t } from "../lib/i18n.svelte";
   import { type SettingsTab } from "../lib/router.svelte";
   import AiSettings from "./AiSettings.svelte";
+  import DataSettings from "./DataSettings.svelte";
   import Info from "./Info.svelte";
   import SystemCheck from "./SystemCheck.svelte";
 
@@ -11,6 +12,7 @@
 
   const TABS: { tab: SettingsTab; href: string }[] = [
     { tab: "ai", href: "#/settings" },
+    { tab: "data", href: "#/settings/data" },
     { tab: "info", href: "#/settings/info" },
   ];
   const shown = $derived(isAdmin ? tab : "info");
@@ -29,6 +31,8 @@
 {#if shown === "ai"}
   <AiSettings />
   <div class="check"><SystemCheck /></div>
+{:else if shown === "data"}
+  <DataSettings />
 {:else}
   <Info {version} />
 {/if}
