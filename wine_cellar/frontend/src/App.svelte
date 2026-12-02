@@ -5,7 +5,6 @@
   import { router } from "./lib/router.svelte";
   import PairIcon from "./lib/PairIcon.svelte";
   import PairingSheet from "./lib/PairingSheet.svelte";
-  import PrototypeSwitcher from "./lib/PrototypeSwitcher.svelte";
   import TabBar from "./lib/TabBar.svelte";
   import AiSettings from "./routes/AiSettings.svelte";
   import CaptureList from "./routes/CaptureList.svelte";
@@ -34,9 +33,6 @@
 
   /** The "Was passt dazu?" pop-up (module 3). */
   let pairing = $state(false);
-  // PROTOTYPE: which pairing icon (?icon=A|B|C|D), development builds only.
-  const ICONS: [string, string][] = [["A", "A · Sparkle"], ["B", "B · Besteck + ✨"], ["C", "C · Glas + Gabel"], ["D", "D · Sprechblase + ✨"]];
-  const pairIcon = import.meta.env.DEV ? (new URLSearchParams(location.search).get("icon") ?? "B") : "B";
 
   /** The current tab's title, below the icon tab bar. */
   const TAB_TITLES = { wines: "nav.wines", cellar: "nav.cellar", opened: "opened.title", drunk: "drunk.title", stats: "nav.stats" };
@@ -59,7 +55,7 @@
     <nav>
       {#if onTab}
         <button class="icon pair" onclick={() => (pairing = true)} aria-label={t("pairing.open")} title={t("pairing.open")}>
-          <PairIcon variant={pairIcon} />
+          <PairIcon />
         </button>
         <a class="button primary icon" href="#/add" aria-label={t("nav.add")} title={t("nav.add")}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
@@ -123,7 +119,6 @@
     <a href="#/system">{t("nav.system")}</a>
     {#if version}<span>{t("app.version", { version })}</span>{/if}
   </footer>
-  <PrototypeSwitcher param="icon" variants={ICONS} current={pairIcon} />
 </main>
 
 <style>
