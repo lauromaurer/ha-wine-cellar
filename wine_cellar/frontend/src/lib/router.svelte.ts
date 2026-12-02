@@ -3,7 +3,7 @@
 
 export type Route =
   | { name: "list" }
-  | { name: "cellar" }
+  | { name: "cellar"; wineId: number | null }
   | { name: "cellarSetup" }
   | { name: "opened" }
   | { name: "drunk" }
@@ -24,7 +24,12 @@ function parse(hash: string): Route {
   if (parts[0] === "opened") return { name: "opened" };
   if (parts[0] === "drunk") return { name: "drunk" };
   if (parts[0] === "stats") return { name: "stats" };
-  if (parts[0] === "cellar") return parts[1] === "setup" ? { name: "cellarSetup" } : { name: "cellar" };
+  if (parts[0] === "cellar") {
+    if (parts[1] === "setup") return { name: "cellarSetup" };
+    // "#/cellar/wine/12": the Keller tab with Wine 12's Bottles highlighted (from pairing).
+    const wineId = parts[1] === "wine" ? Number(parts[2]) : NaN;
+    return { name: "cellar", wineId: Number.isInteger(wineId) ? wineId : null };
+  }
   if (parts[0] === "system") return { name: "system" };
   if (parts[0] === "settings") return { name: "settings" };
   if (parts[0] === "quick") return { name: "quick" };

@@ -308,7 +308,41 @@ export interface Stats {
   timeline: MonthRow[];
 }
 
+/** Pairing (module 3): where Bottles of a picked Wine lie. */
+export interface PairingPlace {
+  rack_id: number | null;
+  rack: string | null;
+  row: number | null;
+  box_id: number | null;
+  box: string | null;
+  count: number;
+}
+export interface PairingPick {
+  wine_id: number;
+  producer: string;
+  name: string;
+  vintage: number | null;
+  type: WineType;
+  label_url: string | null;
+  taste: string;
+  why: string;
+  rule: string;
+  /** Bottles in the cellar. */
+  cellar: number;
+  places: PairingPlace[];
+  not_placed: number;
+}
+/** "empty" = no Bottle in the cellar (no AI call); the rest as for other AI calls. */
+export type PairingStatus = AiStatus | "empty";
+export interface PairingAnswer {
+  status: PairingStatus;
+  picks: PairingPick[];
+  detail: string;
+}
+
 export const api = {
+  pair: (question: string, lang: string) =>
+    request<PairingAnswer>("api/pairing", { method: "POST", body: JSON.stringify({ question, lang }) }),
   getStats: () => request<Stats>("api/stats"),
   health: () => request<{ status: string; version: string }>("api/health"),
   me: () => request<{ is_admin: boolean }>("api/me"),

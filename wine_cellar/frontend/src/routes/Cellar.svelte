@@ -10,7 +10,8 @@
   import Sheet from "../lib/Sheet.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
 
-  let { isAdmin = false }: { isAdmin?: boolean } = $props();
+  /** `highlight`: a Wine whose Bottles stand out, all others dimmed (from pairing, #13). */
+  let { isAdmin = false, highlight = null }: { isAdmin?: boolean; highlight?: number | null } = $props();
 
   type Open =
     | { kind: "row"; rackId: number; row: number }
@@ -36,6 +37,31 @@
     }
   }
   load();
+
+  /** The highlighted Wine's name and how many of its Bottles have no place. */
+  const highlighted = $derived.by(() => {
+    if (highlight === null || !cellar) return null;
+    const every = [
+      ...cellar.racks.flatMap((r) => r.bottles.flat()),
+      ...cellar.boxes.flatMap((b) => b.bottles),
+      ...cellar.not_placed,
+    ].filter((b) => b.wine_id === highlight);
+    if (!every.length) return null;
+    const b = every[0];
+    return {
+      name: [b.producer, b.name, b.vintage].filter(Boolean).join(" "),
+      notPlaced: cellar.not_placed.filter((x) => x.wine_id === highlight).length,
+    };
+  });
+
+  // Bring the first highlighted Row or Box into view once the cellar is drawn.
+  let racksEl = $state<HTMLElement>();
+  $effect(() => {
+    if (!highlighted || !racksEl) return;
+    requestAnimationFrame(() =>
+      document.querySelector(".hl-row, .box.hl")?.scrollIntoView({ block: "center", behavior: "smooth" }),
+    );
+  });
 
   const openRack = $derived.by(() => {
     const o = open;
@@ -152,20 +178,28 @@
     </div>
   {/if}
   {#if action.message && !open}<p class="error" role="alert">{action.message}</p>{/if}
+  {#if highlighted}
+    <div class="highlight" role="status">
+      <span>{t("cellar.highlight", { wine: highlighted.name })}{#if highlighted.notPlaced}
+        · {t("cellar.highlightNotPlaced", { count: highlighted.notPlaced })}{/if}</span>
+      <a class="button" href="#/cellar" aria-label={t("cellar.highlightClear")} title={t("cellar.highlightClear")}>✕</a>
+    </div>
+  {/if}
   {#if notice}<p class="notice" role="status">{notice} <a href="#/opened">{t("nav.opened")} ›</a></p>{/if}
 
   {#if !cellar.racks.length && !cellar.boxes.length}
     <p class="muted empty">{t("cellar.empty")}</p>
   {/if}
 
-  <div class="racks">
+  <div class="racks" bind:this={racksEl}>
     {#each cellar.racks as rack (rack.id)}
       <section class="rack" aria-label={t("cellar.rack", { name: rack.name })}>
         <h2>{t("cellar.rack", { name: rack.name })}</h2>
         {#each rowsOf(rack) as row (row)}
           {@const bottles = rack.bottles[row - 1]}
           {@const full = !!moving && rowIsFull(rack, row)}
-          <div class="row" class:full>
+          {@const lit = highlight !== null && bottles.some((b) => b.wine_id === highlight)}
+          <div class="row" class:full class:hl-row={lit}>
             <span class="number">{row}</span>
             <div class="slots" style:--per-row={rack.per_row}>
               {#each slotsOf(rack) as slot (slot)}
@@ -178,7 +212,11 @@
                     ? `${t("cellar.rowTitle", { rack: rack.name, row })}: ${bottle.producer}`
                     : `${t("cellar.rowTitle", { rack: rack.name, row })}: ${t("cellar.putHere")}`}
                 >
-                  <span class="circle {bottle?.type ?? 'vacant'}"></span>
+                  <span
+                    class="circle {bottle?.type ?? 'vacant'}"
+                    class:hl={highlight !== null && bottle?.wine_id === highlight}
+                    class:dim={highlight !== null && bottle?.wine_id !== highlight}
+                  ></span>
                 </button>
               {/each}
             </div>
@@ -191,7 +229,11 @@
   {#if cellar.boxes.length}
     <div class="boxes">
       {#each cellar.boxes as box (box.id)}
-        <button class="box" onclick={() => tapBox(box)} disabled={boxRefuses(box) || action.busy}>
+        <button
+          class="box"
+          class:hl={highlight !== null && box.wine_id === highlight}
+          class:dim={highlight !== null && box.wine_id !== highlight}
+          onclick={() => tapBox(box)} disabled={boxRefuses(box) || action.busy}>
           <TypeDot type={box.type} size={22} />
           <span class="box-text">
             <strong>{t("cellar.box", { name: box.name })}</strong>
@@ -271,6 +313,15 @@
 {/if}
 
 <style>
+  .highlight {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+    padding: 6px 6px 6px 14px; border-radius: 14px; border: 1px solid var(--wine); background: var(--wine-soft); font-weight: 600;
+  }
+  .highlight .button { min-height: 40px; width: 40px; padding: 0; display: grid; place-items: center; }
+  .circle.dim, .box.dim { opacity: 0.25; }
+  .circle.hl { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--wine); }
+  .hl-row .number { color: var(--wine); font-weight: 700; }
+  .box.hl { border-color: var(--wine); box-shadow: 0 0 0 2px var(--wine); }
   .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-bottom: 12px; }
   .toolbar:empty { display: none; }
   .toolbar .count {

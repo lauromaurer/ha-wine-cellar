@@ -79,7 +79,7 @@
   {#if onTab}<h2 class="page-title">{t(TAB_TITLES[router.tab])}</h2>{/if}
 
   {#if route.name === "cellar"}
-    <Cellar {isAdmin} />
+    <Cellar {isAdmin} highlight={route.wineId} />
   {:else if route.name === "cellarSetup"}
     <CellarSetup />
   {:else if route.name === "list"}

@@ -97,6 +97,14 @@ _Avoid_: Match, copy
 A record that something happened to a Bottle (opened, put back, finished), with when and by which household member.
 _Avoid_: Log, history entry, transaction
 
+**Was passt dazu? / Pairing**:
+Asking which Wines from the cellar go with a dish. One AI call; only Wines with Bottles in the cellar are offered (not Opened ones). Answers with up to three Suggestions.
+_Avoid_: Recommendation engine, matching, sommelier
+
+**Vorschlag / Suggestion**:
+One Wine a Pairing proposes, with how it tastes, why it fits, a rule of thumb and where its Bottles lie. Called `Pick` in the code.
+_Avoid_: Result, hit, match
+
 **KI-Aufruf / AI call**:
 One request to the AI. Counts against the Daily AI limit.
 _Avoid_: Request, query, prompt
