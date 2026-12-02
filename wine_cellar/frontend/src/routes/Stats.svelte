@@ -2,6 +2,7 @@
   // Statistik tab (#9): dashboard (key figures + panels) with a map. Choosing a country,
   // on the map or in the country list, turns the whole page into that country's statistics.
   // Designs tried: branch prototype/statistik-9 (Lauro chose A with B's map, 2026-12-01).
+  import { tick } from "svelte";
   import { api, type Stats } from "../lib/api";
   import { atlasCountry } from "../lib/countries";
   import { i18n, t } from "../lib/i18n.svelte";
@@ -61,9 +62,13 @@
   const regionName = (key: string) => key || t("stats.noRegion");
   const bottles = (count: number) => t("stats.bottles", { count });
 
-  function choose(key: string | null, scroll = false) {
+  let scopeEl = $state<HTMLElement>();
+  /** From the list further down: bring the chip under the map into view, to see and undo it. */
+  async function choose(key: string | null, scroll = false) {
     country = key;
-    if (scroll) window.scrollTo({ top: 0, behavior: "smooth" });
+    if (!scroll) return;
+    await tick();
+    scopeEl?.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 </script>
 
@@ -72,15 +77,6 @@
 {:else if stats && allRows.length === 0 && stats.timeline.length === 0}
   <p class="muted empty">{t("stats.empty")}</p>
 {:else if stats}
-  <div class="scope">
-    {#if country !== null}
-      <button class="chosen" onclick={() => choose(null)} aria-label={t("stats.showAll")}>✕ {countryName(country)}</button>
-      <span class="muted">{t("stats.onlyCountry")}</span>
-    {:else}
-      <span class="muted">{t("stats.hint")}</span>
-    {/if}
-  </div>
-
   <section class="kpis">
     <div class="kpi"><span class="n">{total}</span><span>{t("stats.inHouse", { count: total })}</span><small>{t("stats.openedCount", { count: opened })}</small></div>
     <div class="kpi"><span class="n">{wines}</span><span>{t("stats.wines", { count: wines })}</span><small>{t("stats.different")}</small></div>
@@ -118,6 +114,15 @@
       onselect={(name) => choose(name ? (map.labels.get(name) ?? null) : null)}
       unit={bottles}
     />
+    <!-- Right under the map, so a selection is undone where it was made (Lauro, 2026-12-02). -->
+    <div class="scope" bind:this={scopeEl}>
+      {#if country !== null}
+        <button class="chosen" onclick={() => choose(null)} aria-label={t("stats.showAll")}>✕ {countryName(country)}</button>
+        <span class="muted">{t("stats.onlyCountry")}</span>
+      {:else}
+        <span class="muted">{t("stats.hint")}</span>
+      {/if}
+    </div>
   </section>
 
   <div class="grid">
@@ -205,7 +210,7 @@
 
 <style>
   .empty { text-align: center; padding: 48px 0; }
-  .scope { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-bottom: 10px; font-size: 0.9rem; }
+  .scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 40px; margin-top: 8px; font-size: 0.9rem; }
   .chosen {
     min-height: 40px; border-radius: 20px; padding: 0 14px; font-weight: 600; font-size: 1rem;
     border-color: var(--wine); background: var(--wine-soft);
