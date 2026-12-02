@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0b2 (beta)
+
+Pairing history.
+
+- "What goes with it?" lists earlier questions (newest first, with who asked); tap one to see
+  its answer again without a new AI call. Locations and bottle counts are current; a wine with
+  nothing left says so. ✕ deletes a question. One list for the household, the newest 50 are kept
+- After "Show in cellar", the highlight bar offers "Suggestions" to go back to the answer
+
 ## 0.4.0b1 (beta)
 
 Pairing (module 3): "What goes with it?"
