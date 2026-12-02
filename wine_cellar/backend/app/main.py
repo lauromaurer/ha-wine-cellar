@@ -26,6 +26,7 @@ from app.captures import build_router as captures_router
 from app.db import Database
 from app.ha import SUPERVISOR_CORE_API, HomeAssistantClient
 from app.labels import LabelStore
+from app.pairing import build_router as pairing_router
 from app.rack_photo import build_router as rack_photo_router
 from app.stats import build_router as stats_router
 from app.system_check import Check, run_system_check
@@ -135,6 +136,7 @@ def create_app(
     app.include_router(rack_photo_router(ai, labels, admin_check))
     app.include_router(cellar_router(db, admin_check))
     app.include_router(stats_router(db))
+    app.include_router(pairing_router(db, ai))
     app.add_exception_handler(LayoutRefused, refusal_response)
 
     @app.get("/api/health")
