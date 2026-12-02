@@ -56,3 +56,20 @@ def test_unknown_api_path_is_404_not_the_page(tmp_path: Path) -> None:
 
     assert response.status_code == 404
     assert "Weinkeller" not in response.text
+
+
+def test_the_changelog_is_served_for_the_info_page(tmp_path: Path) -> None:
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text("# Changelog\n\n## 1.0.0\n\n- First\n", encoding="utf-8")
+    settings = Settings(
+        version="1.0.0", static_dir=tmp_path, db_path=tmp_path / "db" / "cellar.db", changelog_path=changelog
+    )
+
+    response = TestClient(create_app(settings)).get("/api/changelog")
+
+    assert response.status_code == 200
+    assert response.json() == {"markdown": "# Changelog\n\n## 1.0.0\n\n- First\n"}
+
+
+def test_without_a_changelog_file_it_is_empty(tmp_path: Path) -> None:
+    assert make_client(tmp_path).get("/api/changelog").json() == {"markdown": ""}

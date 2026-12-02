@@ -3,7 +3,6 @@
   "app.version": "Version {version}",
   "nav.cellar": "Cellar",
   "nav.add": "Add wine",
-  "nav.system": "System check",
   "nav.back": "Back",
   "lang.label": "Language",
   "type.red": "Red",
@@ -371,5 +370,15 @@
   "stats.value": "Cellar value",
   "stats.valueEstimated": "of which {amount} estimated by the AI",
   "stats.valueUnpriced": "{count} {count|bottle|bottles} without a price not counted",
-  "stats.valueAllPriced": "all bottles have a price entered"
+  "stats.valueAllPriced": "all bottles have a price entered",
+  "info.title": "Info",
+  "info.about": "Wine cellar for Home Assistant: capture bottles, find them in the rack, let the AI suggest wines for your meal, and rate them. Open source.",
+  "info.version": "Version",
+  "info.source": "Source code",
+  "info.issues": "Bugs & wishes",
+  "info.issuesLink": "Issues on GitHub",
+  "info.changelog": "What's new",
+  "settings.tab.ai": "AI",
+  "settings.tab.data": "Data",
+  "settings.tab.info": "Info"
 }

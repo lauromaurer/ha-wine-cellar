@@ -386,6 +386,7 @@ export interface BottleRatingSaved {
 }
 
 export const api = {
+  changelog: async () => (await request<{ markdown: string }>("api/changelog")).markdown,
   rateBottle: (bottleId: number, rating: number | null, note = "") =>
     request<BottleRatingSaved>(`api/bottles/${bottleId}/rating`, {
       method: "PUT",

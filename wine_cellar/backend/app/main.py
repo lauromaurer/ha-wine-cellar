@@ -71,6 +71,8 @@ class Settings:
     # In Home Assistant: the Supervisor's address; requests from anywhere else are refused,
     # because only the Supervisor sets the trusted X-Remote-User-* headers.
     trusted_proxy: str | None = None
+    # Shown on the Info page (CHANGELOG.md is copied into the image next to the app).
+    changelog_path: Path | None = None
 
 
 def create_app(
@@ -142,6 +144,16 @@ def create_app(
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "version": settings.version}
+
+    @app.get("/api/changelog")
+    def changelog() -> dict[str, str]:
+        """The app's CHANGELOG.md for the Info page; empty if the file is missing."""
+        path = settings.changelog_path
+        try:
+            text = path.read_text(encoding="utf-8") if path else ""
+        except OSError:
+            text = ""
+        return {"markdown": text}
 
     @app.post("/api/system-check")
     async def system_check() -> dict[str, list[Check]]:

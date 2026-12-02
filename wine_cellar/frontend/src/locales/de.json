@@ -3,7 +3,6 @@
   "app.version": "Version {version}",
   "nav.cellar": "Keller",
   "nav.add": "Wein erfassen",
-  "nav.system": "Systemcheck",
   "nav.back": "Zurück",
   "lang.label": "Sprache",
   "type.red": "Rot",
@@ -371,5 +370,15 @@
   "stats.value": "Kellerwert",
   "stats.valueEstimated": "davon {amount} von der KI geschätzt",
   "stats.valueUnpriced": "{count} {count|Flasche|Flaschen} ohne Preis nicht mitgezählt",
-  "stats.valueAllPriced": "alle Flaschen mit eingetragenem Preis"
+  "stats.valueAllPriced": "alle Flaschen mit eingetragenem Preis",
+  "info.title": "Info",
+  "info.about": "Weinkeller für Home Assistant: Flaschen erfassen, im Regal finden, mit KI passende Weine zum Essen finden und bewerten. Open Source.",
+  "info.version": "Version",
+  "info.source": "Quellcode",
+  "info.issues": "Fehler & Wünsche",
+  "info.issuesLink": "Issues auf GitHub",
+  "info.changelog": "Was ist neu",
+  "settings.tab.ai": "KI",
+  "settings.tab.data": "Daten",
+  "settings.tab.info": "Info"
 }

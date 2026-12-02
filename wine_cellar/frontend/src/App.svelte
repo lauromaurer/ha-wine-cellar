@@ -7,7 +7,6 @@
   import PairingSheet from "./lib/PairingSheet.svelte";
   import { closePairing, openPairing, pairingSheet } from "./lib/pairingState.svelte";
   import TabBar from "./lib/TabBar.svelte";
-  import AiSettings from "./routes/AiSettings.svelte";
   import CaptureList from "./routes/CaptureList.svelte";
   import CaptureReview from "./routes/CaptureReview.svelte";
   import Cellar from "./routes/Cellar.svelte";
@@ -15,8 +14,8 @@
   import DrunkList from "./routes/DrunkList.svelte";
   import OpenedList from "./routes/OpenedList.svelte";
   import QuickCapture from "./routes/QuickCapture.svelte";
+  import Settings from "./routes/Settings.svelte";
   import Stats from "./routes/Stats.svelte";
-  import SystemCheck from "./routes/SystemCheck.svelte";
   import WineDetail from "./routes/WineDetail.svelte";
   import WineForm from "./routes/WineForm.svelte";
   import WineList from "./routes/WineList.svelte";
@@ -94,8 +93,6 @@
     {#key route.id}<WineForm wineId={route.id} />{/key}
   {:else if route.name === "wine"}
     {#key route.id}<WineDetail id={route.id} />{/key}
-  {:else if route.name === "system"}
-    <SystemCheck />
   {:else if route.name === "quick"}
     <QuickCapture />
   {:else if route.name === "captures"}
@@ -103,9 +100,7 @@
   {:else if route.name === "capture"}
     {#key route.id}<CaptureReview id={route.id} />{/key}
   {:else if route.name === "settings"}
-    <!-- Settings page: AI first; more sections (about, links) can follow. -->
-    <h2 class="page-title">{t("settings.page")}</h2>
-    <AiSettings />
+    <Settings tab={route.tab} {isAdmin} {version} />
   {/if}
 
   <footer class="muted">
@@ -114,8 +109,7 @@
         <button aria-pressed={i18n.lang === lang} onclick={() => setLang(lang)}>{lang.toUpperCase()}</button>
       {/each}
     </div>
-    <a href="#/system">{t("nav.system")}</a>
-    {#if version}<span>{t("app.version", { version })}</span>{/if}
+    {#if version}<a href="#/settings/info" title={t("info.title")}>{t("app.version", { version })}</a>{/if}
   </footer>
 </main>
 

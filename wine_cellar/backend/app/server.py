@@ -55,6 +55,9 @@ def settings_from_env() -> Settings:
         ai_daily_limit=_int_option(options, "ai_daily_limit", 30),
         media_dir=Path(os.environ.get("MEDIA_DIR", "/media")),
         db_path=Path(os.environ.get("DB_PATH", "/data/wine_cellar.db")),
+        changelog_path=Path(
+            os.environ.get("CHANGELOG_FILE", Path(__file__).resolve().parents[2] / "CHANGELOG.md")
+        ),
     )
 
 

@@ -20,10 +20,12 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir --require-hashes -r requirements.txt
 COPY backend/app ./app
 COPY --from=frontend /src/dist /opt/wine_cellar/static
+COPY CHANGELOG.md /opt/wine_cellar/CHANGELOG.md
 COPY rootfs /
 
 ENV APP_VERSION=${BUILD_VERSION} \
     STATIC_DIR=/opt/wine_cellar/static \
+    CHANGELOG_FILE=/opt/wine_cellar/CHANGELOG.md \
     PYTHONUNBUFFERED=1
 
 LABEL \

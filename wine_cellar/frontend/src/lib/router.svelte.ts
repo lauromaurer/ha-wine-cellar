@@ -11,11 +11,14 @@ export type Route =
   | { name: "add" }
   | { name: "wine"; id: number }
   | { name: "edit"; id: number }
-  | { name: "system" }
-  | { name: "settings" }
+  | { name: "settings"; tab: SettingsTab }
   | { name: "quick" }
   | { name: "captures" }
   | { name: "capture"; id: number };
+
+/** The settings page's tabs; KI and Daten are for admins, Info for everyone. */
+export const SETTINGS_TABS = ["ai", "data", "info"] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 function parse(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean);
@@ -30,8 +33,12 @@ function parse(hash: string): Route {
     const wineId = parts[1] === "wine" ? Number(parts[2]) : NaN;
     return { name: "cellar", wineId: Number.isInteger(wineId) ? wineId : null };
   }
-  if (parts[0] === "system") return { name: "system" };
-  if (parts[0] === "settings") return { name: "settings" };
+  // The Systemcheck moved into the settings' KI tab; old links still land there.
+  if (parts[0] === "system") return { name: "settings", tab: "ai" };
+  if (parts[0] === "settings") {
+    const tab = SETTINGS_TABS.find((x) => x === parts[1]) ?? "ai";
+    return { name: "settings", tab };
+  }
   if (parts[0] === "quick") return { name: "quick" };
   if (parts[0] === "captures") {
     return Number.isInteger(id) ? { name: "capture", id } : { name: "captures" };
