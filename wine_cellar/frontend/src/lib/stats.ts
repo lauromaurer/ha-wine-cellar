@@ -112,3 +112,30 @@ export function overTime(timeline: MonthRow[], now: Date): MonthPoint[] {
 export function finishedLastYear(points: MonthPoint[]): number {
   return points.slice(-12).reduce((sum, p) => sum + p.finished, 0);
 }
+
+export interface CellarValue {
+  /** CHF for all bottles in the cellar that have a price or an estimate. */
+  total: number;
+  /** The part of `total` that comes from AI estimates. */
+  estimated: number;
+  /** Bottles in the cellar without a price and without an estimate (not in `total`). */
+  unpriced: number;
+}
+
+/** Value of the bottles in the cellar (#19): paid price, else the AI's estimate. Open bottles don't count. */
+export function cellarValue(rows: StockRow[]): CellarValue {
+  let total = 0;
+  let estimated = 0;
+  let unpriced = 0;
+  for (const r of rows) {
+    if (r.price !== null) {
+      total += r.cellar * r.price;
+    } else if (r.price_estimate !== null) {
+      total += r.cellar * r.price_estimate;
+      estimated += r.cellar * r.price_estimate;
+    } else {
+      unpriced += r.cellar;
+    }
+  }
+  return { total, estimated, unpriced };
+}

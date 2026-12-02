@@ -4,8 +4,8 @@
   // Designs tried: branch prototype/statistik-9 (Lauro chose A with B's map, 2026-12-01).
   import { api, type Stats } from "../lib/api";
   import { atlasCountry } from "../lib/countries";
-  import { t } from "../lib/i18n.svelte";
-  import { byType, byVintage, finishedLastYear, groupBy, inHouse, overTime } from "../lib/stats";
+  import { i18n, t } from "../lib/i18n.svelte";
+  import { byType, byVintage, cellarValue, finishedLastYear, groupBy, inHouse, overTime } from "../lib/stats";
   import StockChart from "../lib/StockChart.svelte";
   import VintageChart from "../lib/VintageChart.svelte";
   import { WINE_TYPES } from "../lib/wine";
@@ -39,6 +39,9 @@
   const points = $derived(overTime(timeline, new Date()));
   const drunk = $derived(finishedLastYear(points));
   const vintages = $derived(byVintage(rows));
+  const value = $derived(cellarValue(rows));
+  const chf = (amount: number) =>
+    new Intl.NumberFormat(`${i18n.lang}-CH`, { style: "currency", currency: "CHF", maximumFractionDigits: 0 }).format(amount);
   const topWines = $derived([...rows].filter((r) => inHouse(r)).sort((a, b) => inHouse(b) - inHouse(a)));
 
   /** Map shading is always for the whole cellar, so the chosen country stays in context. */
@@ -87,6 +90,16 @@
       <div class="kpi"><span class="n">{regions.length}</span><span>{t("stats.regions", { count: regions.length })}</span><small>{countryName(country)}</small></div>
     {/if}
     <div class="kpi"><span class="n">{drunk}</span><span>{t("stats.drunk")}</span><small>{t("stats.lastYear")}</small></div>
+  </section>
+
+  <section class="panel value">
+    <h3>{t("stats.value")}</h3>
+    <p class="amount">{chf(value.total)}</p>
+    <p class="muted value-notes">
+      {#if value.estimated}<span>{t("stats.valueEstimated", { amount: chf(value.estimated) })}</span>{/if}
+      {#if value.unpriced}<span>{t("stats.valueUnpriced", { count: value.unpriced })}</span>{/if}
+      {#if !value.estimated && !value.unpriced}<span>{t("stats.valueAllPriced")}</span>{/if}
+    </p>
   </section>
 
   <section class="panel">
@@ -204,6 +217,10 @@
   }
   .kpi .n { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .kpi small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .value { margin-bottom: 12px; }
+  .value h3 { margin-bottom: 2px; }
+  .amount { margin: 0; font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .value-notes { display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 0.9rem; }
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
   .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; min-width: 0; }
   .panel.wide { grid-column: 1 / -1; }

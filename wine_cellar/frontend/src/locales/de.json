@@ -367,5 +367,9 @@
   "rating.average": "Ø {avg} aus {count} {count|Bewertung|Bewertungen}",
   "rating.filterAll": "Alle Bewertungen",
   "rating.unrated": "Unbewertet",
-  "rating.atLeast": "{stars} und mehr"
+  "rating.atLeast": "{stars} und mehr",
+  "stats.value": "Kellerwert",
+  "stats.valueEstimated": "davon {amount} von der KI geschätzt",
+  "stats.valueUnpriced": "{count} {count|Flasche|Flaschen} ohne Preis nicht mitgezählt",
+  "stats.valueAllPriced": "alle Flaschen mit eingetragenem Preis"
 }

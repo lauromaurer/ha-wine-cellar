@@ -315,6 +315,9 @@ export interface StockRow {
   vintage: number | null;
   cellar: number;
   opened: number;
+  /** Paid per bottle; else the middle of the AI's price range (CHF); null = unknown. */
+  price: number | null;
+  price_estimate: number | null;
 }
 export interface MonthRow {
   month: string; // "YYYY-MM"

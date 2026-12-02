@@ -78,3 +78,18 @@ def test_a_wine_drunk_completely_has_no_stock_row(tmp_path: Path) -> None:
     client.post(f"/api/bottles/{bottle_id}/finish", headers=LAURO)
 
     assert stats(client)["stock"] == []
+
+
+def test_stock_carries_the_paid_price_and_the_ai_price_estimate(tmp_path: Path) -> None:
+    """For the cellar value (#19): the price paid per bottle, else the middle of the AI's range."""
+    client = client_for(tmp_path)
+    client.post("/api/wines", json={**FENDANT, "price": 24.5})
+    estimate_only = {**BAROLO, "profile": {"profile": {"price_chf": {"low": 30, "high": 50}}}}
+    client.post("/api/wines", json=estimate_only)
+    client.post("/api/wines", json={"producer": "Unbekannt", "type": "red", "bottles": {"count": 1}})
+
+    stock = {row["producer"]: row for row in stats(client)["stock"]}
+
+    assert (stock["Chappaz"]["price"], stock["Chappaz"]["price_estimate"]) == (24.5, None)
+    assert (stock["Conterno"]["price"], stock["Conterno"]["price_estimate"]) == (None, 40.0)
+    assert (stock["Unbekannt"]["price"], stock["Unbekannt"]["price_estimate"]) == (None, None)

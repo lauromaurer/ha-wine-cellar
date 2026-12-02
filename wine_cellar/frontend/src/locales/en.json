@@ -367,5 +367,9 @@
   "rating.average": "avg. {avg} from {count} {count|rating|ratings}",
   "rating.filterAll": "Any rating",
   "rating.unrated": "Not rated",
-  "rating.atLeast": "{stars} and up"
+  "rating.atLeast": "{stars} and up",
+  "stats.value": "Cellar value",
+  "stats.valueEstimated": "of which {amount} estimated by the AI",
+  "stats.valueUnpriced": "{count} {count|bottle|bottles} without a price not counted",
+  "stats.valueAllPriced": "all bottles have a price entered"
 }

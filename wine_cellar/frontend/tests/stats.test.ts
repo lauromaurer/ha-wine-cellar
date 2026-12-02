@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { MonthRow, StockRow } from "../src/lib/api.ts";
-import { byType, byVintage, finishedLastYear, groupBy, overTime } from "../src/lib/stats.ts";
+import { byType, byVintage, cellarValue, finishedLastYear, groupBy, overTime } from "../src/lib/stats.ts";
 
 function row(over: Partial<StockRow>): StockRow {
   return {
     wine_id: 1, producer: "P", name: "", type: "red", country: "Schweiz", region: "Wallis",
-    vintage: 2020, cellar: 1, opened: 0, ...over,
+    vintage: 2020, cellar: 1, opened: 0, price: null, price_estimate: null, ...over,
   };
 }
 
@@ -57,4 +57,14 @@ test("finishedLastYear looks at the last 12 months only", () => {
 
 test("no data, no points", () => {
   assert.deepEqual(overTime([], new Date()), []);
+});
+
+test("cellar value: paid price first, else the AI estimate; open bottles and unknown prices left out", () => {
+  const value = cellarValue([
+    row({ wine_id: 1, cellar: 2, opened: 1, price: 24.5 }),
+    row({ wine_id: 2, cellar: 2, price_estimate: 40 }),
+    row({ wine_id: 3, cellar: 1, price: 30, price_estimate: 99 }),
+    row({ wine_id: 4, cellar: 3 }),
+  ]);
+  assert.deepEqual(value, { total: 49 + 80 + 30, estimated: 80, unpriced: 3 });
 });

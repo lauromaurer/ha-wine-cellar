@@ -24,6 +24,8 @@ class StockRow(BaseModel):
     vintage: int | None
     cellar: int
     opened: int
+    price: float | None  # paid per bottle, as entered
+    price_estimate: float | None  # middle of the AI's typical-price range (profile), CHF
 
 
 class MonthRow(BaseModel):
@@ -46,7 +48,10 @@ def compute_stats(conn: sqlite3.Connection) -> Stats:
         StockRow(**row)
         for row in conn.execute(
             """SELECT w.id AS wine_id, w.producer, w.name, w.type, w.country, w.region, w.vintage,
-                      SUM(b.state = 'cellar') AS cellar, SUM(b.state = 'opened') AS opened
+                      SUM(b.state = 'cellar') AS cellar, SUM(b.state = 'opened') AS opened,
+                      w.price,
+                      (json_extract(w.profile, '$.price_chf.low')
+                       + json_extract(w.profile, '$.price_chf.high')) / 2.0 AS price_estimate
                FROM wine w JOIN bottle b ON b.wine_id = w.id
                WHERE b.state IN ('cellar', 'opened')
                GROUP BY w.id"""
