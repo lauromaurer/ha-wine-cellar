@@ -393,5 +393,22 @@
   "data.backupButton": "Sicherung herunterladen",
   "data.excel": "Excel-Liste",
   "data.excelHint": "Zwei Tabellenblätter: Weine (mit Anzahl, Preis, Bewertung) und Flaschen (mit Ort, Status, Bewertung). Zum Ansehen, Drucken oder Weitergeben.",
-  "data.excelButton": "Excel herunterladen"
+  "data.excelButton": "Excel herunterladen",
+  "restore.title": "Importieren",
+  "restore.hint": "Eine Sicherung (ZIP) dieser App wiederherstellen. Andere Formate (z. B. Excel aus anderen Programmen) folgen später.",
+  "restore.choose": "Sicherung (ZIP) wählen",
+  "restore.checking": "Wird geprüft …",
+  "restore.confirmTitle": "Diese Sicherung wiederherstellen?",
+  "restore.summary": "Sicherung vom {created} (Version {version}): {wines} {wines|Wein|Weine}, {bottles} {bottles|Flasche|Flaschen}, {photos} {photos|Foto|Fotos}.",
+  "restore.warning": "Alles im Keller wird durch diese Sicherung ersetzt. Vorher speichert die App den jetzigen Stand als Sicherheitskopie.",
+  "restore.apply": "Alles ersetzen",
+  "restore.working": "Wird wiederhergestellt …",
+  "restore.done": "Wiederhergestellt: {wines} {wines|Wein|Weine}, {bottles} {bottles|Flasche|Flaschen}.",
+  "restore.safety": "Der Stand davor liegt als Sicherheitskopie «{file}» im Datenordner der App (wird mit jedem Home-Assistant-Backup gesichert).",
+  "restore.reload": "App neu laden",
+  "restore.error.not_a_zip": "Das ist keine ZIP-Datei.",
+  "restore.error.not_this_app": "Das ist keine Sicherung dieser App.",
+  "restore.error.newer_version": "Diese Sicherung stammt aus einer neueren Version der App. Bitte zuerst die App aktualisieren.",
+  "restore.error.damaged": "Die Sicherung ist beschädigt und kann nicht verwendet werden.",
+  "restore.error.too_big": "Die Datei ist zu gross (höchstens 1 GB)."
 }

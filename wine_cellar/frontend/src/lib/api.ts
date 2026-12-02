@@ -388,7 +388,27 @@ export interface BottleRatingSaved {
   rated_at: string | null;
 }
 
+/** What a checked backup contains (#24); nothing is changed yet. */
+export interface RestoreSummary {
+  created: string;
+  version: string;
+  wines: number;
+  bottles: number;
+  photos: number;
+}
+export interface RestoreResult {
+  wines: number;
+  bottles: number;
+  photos: number;
+  /** The safety copy of the state before, in /data/restore-safety. */
+  safety: string;
+}
+
 export const api = {
+  restoreCheck: (zip: Blob) =>
+    request<RestoreSummary>("api/restore/check", { method: "POST", body: zip, headers: { "Content-Type": "application/zip" } }),
+  restoreApply: () => request<RestoreResult>("api/restore/apply", { method: "POST" }),
+  restoreCancel: () => request<void>("api/restore/pending", { method: "DELETE" }),
   changelog: async () => (await request<{ markdown: string }>("api/changelog")).markdown,
   rateBottle: (bottleId: number, rating: number | null, note = "") =>
     request<BottleRatingSaved>(`api/bottles/${bottleId}/rating`, {

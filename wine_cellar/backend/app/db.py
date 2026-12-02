@@ -13,7 +13,7 @@ class Database:
         self.path = path
         path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as conn:
-            _migrate(conn)
+            migrate(conn)
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -34,7 +34,7 @@ def _fold(value: str | None) -> str | None:
     return value.casefold() if value is not None else None
 
 
-def _migrate(conn: sqlite3.Connection) -> None:
+def migrate(conn: sqlite3.Connection) -> None:
     """Apply migrations/NNN_*.sql newer than the stored PRAGMA user_version."""
     current: int = conn.execute("PRAGMA user_version").fetchone()[0]
     for script in sorted(MIGRATIONS_DIR.glob("*.sql")):

@@ -393,5 +393,22 @@
   "data.backupButton": "Download backup",
   "data.excel": "Excel list",
   "data.excelHint": "Two sheets: wines (with counts, price, rating) and bottles (with place, status, rating). To look at, print or share.",
-  "data.excelButton": "Download Excel"
+  "data.excelButton": "Download Excel",
+  "restore.title": "Import",
+  "restore.hint": "Restore a backup (ZIP) of this app. Other formats (e.g. Excel from other programs) will follow later.",
+  "restore.choose": "Choose backup (ZIP)",
+  "restore.checking": "Checking …",
+  "restore.confirmTitle": "Restore this backup?",
+  "restore.summary": "Backup from {created} (version {version}): {wines} {wines|wine|wines}, {bottles} {bottles|bottle|bottles}, {photos} {photos|photo|photos}.",
+  "restore.warning": "Everything in the cellar is replaced by this backup. The app first saves the current state as a safety copy.",
+  "restore.apply": "Replace everything",
+  "restore.working": "Restoring …",
+  "restore.done": "Restored: {wines} {wines|wine|wines}, {bottles} {bottles|bottle|bottles}.",
+  "restore.safety": "The state before is kept as safety copy '{file}' in the app's data folder (included in every Home Assistant backup).",
+  "restore.reload": "Reload app",
+  "restore.error.not_a_zip": "This is not a ZIP file.",
+  "restore.error.not_this_app": "This is not a backup of this app.",
+  "restore.error.newer_version": "This backup comes from a newer version of the app. Please update the app first.",
+  "restore.error.damaged": "The backup is damaged and cannot be used.",
+  "restore.error.too_big": "The file is too big (1 GB at most)."
 }
