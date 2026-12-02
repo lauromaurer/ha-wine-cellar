@@ -3,6 +3,7 @@
   // the app refuses everyone else, this page only hides the forms).
   import { api, type BoxView, type Cellar, type RackView, type Wine } from "../lib/api";
   import { Action } from "../lib/action.svelte";
+  import { ai } from "../lib/aiStatus.svelte";
   import { t } from "../lib/i18n.svelte";
   import { toLabelJpeg } from "../lib/image";
   import TypeDot from "../lib/TypeDot.svelte";
@@ -191,7 +192,9 @@
         <button class="dashed" onclick={() => act(() => api.createRack({ rows: 13, per_row: 8 }))} disabled={action.busy}>
           + {t("setup.addRack")}
         </button>
-        <button class="dashed" onclick={() => camera?.click()} disabled={action.busy}>{t("setup.photo.button")}</button>
+        {#if ai.enabled}
+          <button class="dashed" onclick={() => camera?.click()} disabled={action.busy}>{t("setup.photo.button")}</button>
+        {/if}
       </div>
       <p class="muted hint">{t("setup.photo.hint")}</p>
     {/if}

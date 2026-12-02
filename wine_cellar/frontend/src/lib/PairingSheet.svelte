@@ -6,6 +6,7 @@
   import { tick, untrack } from "svelte";
   import { api, type PairingAnswer, type PairingEntry, type PairingPick } from "./api";
   import { i18n, t } from "./i18n.svelte";
+  import { ai } from "./aiStatus.svelte";
   import { refreshOpened } from "./opened.svelte";
   import { hasChip, PAIRING_CHIPS, toggleChip } from "./pairing";
   import { pairingSheet } from "./pairingState.svelte";
@@ -144,6 +145,12 @@
 </script>
 
 <Sheet title={t("pairing.title")} {onclose}>
+  {#if !ai.enabled}
+    <div class="ai-off" role="status">
+      <strong>{t("aiOff.title")}</strong>
+      <p>{t("aiOff.text")}</p>
+    </div>
+  {:else}
   <p class="intro">{t("pairing.intro")}</p>
   <form class="ask" onsubmit={(e) => { e.preventDefault(); ask(); }}>
     <textarea
@@ -170,6 +177,7 @@
       {asking ? t("pairing.asking") : answer ? t("pairing.askAgain") : t("pairing.ask")}
     </button>
   </form>
+  {/if}
 
   <div class="answer" aria-live="polite" bind:this={answerEl}>
     {#if asking}
@@ -241,6 +249,8 @@
 </Sheet>
 
 <style>
+  .ai-off { display: grid; gap: 6px; padding: 14px; border-radius: 12px; background: var(--wine-soft); margin-bottom: 14px; }
+  .ai-off p { margin: 0; }
   .intro { margin: -4px 0 14px; color: var(--muted); font-size: 0.95rem; line-height: 1.45; }
   .ask { display: grid; gap: 14px; }
   textarea { width: 100%; resize: vertical; min-height: 3.2em; font: inherit; }

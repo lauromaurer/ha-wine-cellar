@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, ApiError, type Bottle, type FillResult, type WineDetail } from "../lib/api";
   import { placeText } from "../lib/cellar";
+  import { ai } from "../lib/aiStatus.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
   import { refreshOpened } from "../lib/opened.svelte";
   import { go } from "../lib/router.svelte";
@@ -131,7 +132,7 @@
     {#if wine.label_url || wine.back_label_url}
       <LabelPhoto {wine} side="back" onchange={(updated) => ((wine = updated), (fillResult = null))} />
     {/if}
-    {#if canFill}
+    {#if canFill && ai.enabled}
       <button class="fill" onclick={fillFromLabel} disabled={reading}>
         ✨ {reading ? t("capture.reading") : t("fill.button")}
       </button>

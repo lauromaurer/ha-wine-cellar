@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type Capture } from "../lib/api";
   import { stillReading, wineTitle } from "../lib/captures";
+  import { ai } from "../lib/aiStatus.svelte";
   import { t } from "../lib/i18n.svelte";
   import { formatSize } from "../lib/wine";
 
@@ -35,12 +36,13 @@
 
 <section class="card">
   <h2>{t("captures.title")}{#if captures.length}<small class="muted count">{t("list.bottles", { count: bottles })}</small>{/if}</h2>
-  {#if unread}
+  {#if !ai.enabled}<p class="muted">{t("aiOff.short")}</p>{/if}
+  {#if unread && ai.enabled}
     <button onclick={retryAll}>{t("captures.retryAll", { count: unread })}</button>
   {/if}
   {#if loaded && !captures.length}
     <p class="muted">{t("captures.empty")}</p>
-    <a class="button" href="#/quick">{t("quick.start")}</a>
+    {#if ai.enabled}<a class="button" href="#/quick">{t("quick.start")}</a>{/if}
   {:else}
     <ul>
       {#each captures as c (c.id)}
@@ -59,7 +61,7 @@
         </li>
       {/each}
     </ul>
-    <a class="button" href="#/quick">+ {t("quick.title")}</a>
+    {#if ai.enabled}<a class="button" href="#/quick">+ {t("quick.title")}</a>{/if}
   {/if}
 </section>
 

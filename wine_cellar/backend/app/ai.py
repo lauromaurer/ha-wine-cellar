@@ -67,6 +67,7 @@ class AiCallSpec:
 
 @dataclass(frozen=True)
 class AiConfig:
+    enabled: bool = True  # off (#22): no AI call at all; the app works by hand
     provider: Provider = "ha"
     anthropic_api_key: str = ""
     anthropic_model: AnthropicModel = DEFAULT_ANTHROPIC_MODEL
@@ -357,6 +358,8 @@ class AiService:
         return result
 
     async def _generate(self, request: AiCallSpec, config: AiConfig) -> AiResult:
+        if not config.enabled:
+            return AiResult("unavailable", detail="AI is switched off in the settings")
         ha = self._ha_factory() if config.provider == "ha" else None
         try:
             provider: AiProvider = (

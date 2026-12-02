@@ -260,6 +260,8 @@ export interface FillResult {
 export type AiProvider = "ha" | "anthropic";
 
 export interface AiSettings {
+  /** Off (#22): no AI call at all. */
+  enabled: boolean;
   provider: AiProvider;
   anthropic_model: string;
   /** e.g. "sk-ant-…1234"; the key itself never comes back from the app. */
@@ -269,6 +271,7 @@ export interface AiSettings {
 }
 
 export interface AiSettingsChange {
+  enabled: boolean;
   provider: AiProvider;
   anthropic_model: string;
   /** Only when the user typed a new key; otherwise the stored key is kept. */
@@ -401,6 +404,7 @@ export const api = {
   health: () => request<{ status: string; version: string }>("api/health"),
   me: () => request<{ is_admin: boolean }>("api/me"),
   getAiSettings: () => request<AiSettings>("api/ai-settings"),
+  aiStatus: () => request<{ enabled: boolean }>("api/ai-status"),
   saveAiSettings: (change: AiSettingsChange) =>
     request<AiSettings>("api/ai-settings", { method: "PUT", body: JSON.stringify(change) }),
   testAi: () =>

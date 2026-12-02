@@ -16,6 +16,7 @@ ApiKey = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)
 
 
 class AiSettingsOut(BaseModel):
+    enabled: bool
     provider: Provider
     anthropic_model: str
     anthropic_key_hint: str | None  # e.g. "sk-ant-…1234"; None = no key stored
@@ -24,6 +25,7 @@ class AiSettingsOut(BaseModel):
 
 
 class AiSettingsIn(BaseModel):
+    enabled: bool = True
     provider: Provider
     anthropic_model: AnthropicModel = DEFAULT_ANTHROPIC_MODEL
     # Only sent when the user types a new key; omitted or empty keeps the stored one.
@@ -37,6 +39,12 @@ class ConnectionTestResult(BaseModel):
 
 class Me(BaseModel):
     is_admin: bool
+
+
+class AiStatusOut(BaseModel):
+    """For every user: whether the app may use AI at all (#22)."""
+
+    enabled: bool
 
 
 def key_hint(key: str) -> str | None:
@@ -53,9 +61,14 @@ def build_router(ai: AiService, is_admin: AdminCheck) -> APIRouter:
     async def me_route(user_id: UserIdHeader = None) -> Me:
         return Me(is_admin=await is_admin(user_id))
 
+    @router.get("/api/ai-status")
+    def status_route() -> AiStatusOut:
+        return AiStatusOut(enabled=ai.settings.load().enabled)
+
     def current() -> AiSettingsOut:
         config = ai.settings.load()
         return AiSettingsOut(
+            enabled=config.enabled,
             provider=config.provider,
             anthropic_model=config.anthropic_model,
             anthropic_key_hint=key_hint(config.anthropic_api_key),
@@ -72,6 +85,7 @@ def build_router(ai: AiService, is_admin: AdminCheck) -> APIRouter:
         stored = ai.settings.load()
         ai.settings.save(
             AiConfig(
+                enabled=body.enabled,
                 provider=body.provider,
                 anthropic_api_key=body.anthropic_api_key or stored.anthropic_api_key,
                 anthropic_model=body.anthropic_model,

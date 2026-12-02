@@ -1,5 +1,6 @@
 <script lang="ts">
   import { api, type WineDetail } from "./api";
+  import { ai } from "./aiStatus.svelte";
   import { i18n, t } from "./i18n.svelte";
   import ProfileView from "./ProfileView.svelte";
 
@@ -39,14 +40,18 @@
     <p class="muted" aria-live="polite">{t("profile.pending")}</p>
   {:else if wine.profile}
     <ProfileView profile={wine.profile} drinkFrom={wine.drink_from} drinkUntil={wine.drink_until} />
-    <button class="link again" onclick={request}>{t("profile.again")}</button>
+    {#if ai.enabled}<button class="link again" onclick={request}>{t("profile.again")}</button>{/if}
   {:else}
     {#if wine.profile_status && wine.profile_status !== "ok"}
       <p class="muted">{t(`profile.status.${wine.profile_status}`)}</p>
     {:else}
       <p class="muted">{t("profile.hint")}</p>
     {/if}
-    <button onclick={request}>✨ {t("profile.create")}</button>
+    {#if ai.enabled}
+      <button onclick={request}>✨ {t("profile.create")}</button>
+    {:else}
+      <p class="muted">{t("aiOff.short")}</p>
+    {/if}
   {/if}
 </section>
 

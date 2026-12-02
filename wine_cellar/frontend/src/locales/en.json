@@ -380,5 +380,11 @@
   "info.changelog": "What's new",
   "settings.tab.ai": "AI",
   "settings.tab.data": "Data",
-  "settings.tab.info": "Info"
+  "settings.tab.info": "Info",
+  "settings.aiEnabled": "Use AI",
+  "settings.aiEnabled.on": "Label reading, profiles, quick capture, rack from photo and 'What goes with it?' are on.",
+  "settings.aiEnabled.off": "Off: the app makes no AI calls. Wines are captured by hand; AI features are greyed out.",
+  "aiOff.title": "AI is switched off",
+  "aiOff.text": "This needs the AI. A Home Assistant administrator can switch it on: gear ⚙ at the top right → tab 'AI' → switch 'Use AI'.",
+  "aiOff.short": "AI is switched off (Settings → AI)."
 }

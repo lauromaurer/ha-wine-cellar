@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { api, type AiStatus, type Duplicate, type ProfileDraft, type WineDetail } from "../lib/api";
+  import { ai } from "../lib/aiStatus.svelte";
   import BottlesPicker from "../lib/BottlesPicker.svelte";
   import { watchDuplicate } from "../lib/duplicateCheck.svelte";
   import DuplicateNotice from "../lib/DuplicateNotice.svelte";
@@ -26,7 +27,11 @@
   // Editing goes straight to the form. The component is re-created per wine
   // ({#key} in App), so the initial wineId is enough.
   type Step = "photo" | "front" | "reading" | "form";
-  let step = $state<Step>(untrack(() => wineId) === undefined ? "photo" : "form");
+  // With the AI switched off (#22) there is nothing to read: capture starts in the form.
+  let step = $state<Step>(untrack(() => wineId) === undefined && ai.enabled ? "photo" : "form");
+  $effect(() => {
+    if (!ai.enabled && step === "photo") step = "form";
+  });
   let camera: HTMLInputElement;
   let backCamera: HTMLInputElement;
   let photoUrl = $state<string | null>(null);

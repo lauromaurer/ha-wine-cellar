@@ -2,6 +2,7 @@
   import { api, type Capture } from "../lib/api";
   import BottlesPicker from "../lib/BottlesPicker.svelte";
   import { stillReading } from "../lib/captures";
+  import { ai } from "../lib/aiStatus.svelte";
   import { i18n, t } from "../lib/i18n.svelte";
   import { toLabelJpeg } from "../lib/image";
   import { go } from "../lib/router.svelte";
@@ -101,6 +102,13 @@
 <input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={() => (front = take(camera))} />
 <input bind:this={backCamera} type="file" accept="image/*" capture="environment" hidden onchange={() => (back = take(backCamera))} />
 
+{#if !ai.enabled}
+<section class="card quick">
+  <h2>{t("aiOff.title")}</h2>
+  <p>{t("aiOff.text")}</p>
+  <a class="button" href="#/add">{t("capture.withoutPhoto")}</a>
+</section>
+{:else}
 <section class="card quick">
   <h2>{t("quick.title")}</h2>
   <p class="muted status" aria-live="polite">{t("quick.counter", { captured: sent, reading })}</p>
@@ -136,6 +144,7 @@
     <button onclick={done}>{t("quick.done")}</button>
   {/if}
 </section>
+{/if}
 
 <style>
   .quick { display: grid; gap: 14px; }

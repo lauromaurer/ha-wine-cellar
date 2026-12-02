@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { api } from "./lib/api";
+  import { ai, refreshAiStatus } from "./lib/aiStatus.svelte";
   import { i18n, LANGS, setLang, t } from "./lib/i18n.svelte";
   import { opened, refreshOpened } from "./lib/opened.svelte";
   import { router } from "./lib/router.svelte";
@@ -20,6 +22,7 @@
   import WineForm from "./routes/WineForm.svelte";
   import WineList from "./routes/WineList.svelte";
 
+  refreshAiStatus();
   let version = $state("");
   api.health().then((h) => (version = h.version), () => (version = "?"));
 
@@ -39,6 +42,12 @@
     void router.route;
     refreshOpened();
   });
+
+  // A pop-up belongs to the page it was opened on: going elsewhere (back button, a link) closes it.
+  $effect(() => {
+    void router.route;
+    untrack(closePairing);
+  });
 </script>
 
 <main>
@@ -51,7 +60,7 @@
     </a>
     <nav>
       {#if onTab}
-        <button class="icon pair" onclick={() => openPairing()} aria-label={t("pairing.open")} title={t("pairing.open")}>
+        <button class="icon pair" class:off={!ai.enabled} onclick={() => openPairing()} aria-label={t("pairing.open")} title={t("pairing.open")}>
           <PairIcon />
         </button>
         <a class="button primary icon" href="#/add" aria-label={t("nav.add")} title={t("nav.add")}>
@@ -118,6 +127,8 @@
   header nav { display: flex; gap: 8px; align-items: center; }
   .icon { padding: 0; width: 48px; display: inline-grid; place-items: center; }
   .primary.icon svg { stroke-width: 2.4; stroke-linecap: round; }
+  /* AI switched off: still tappable, the pop-up explains how to switch it on. */
+  .pair.off { opacity: 0.45; filter: grayscale(1); }
   .pair { background: var(--wine-soft); border-color: var(--wine-soft); color: var(--wine); }
   .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
   .page-title { margin: 0 0 12px; font-size: 1.4rem; }
