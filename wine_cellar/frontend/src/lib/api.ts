@@ -338,11 +338,27 @@ export interface PairingAnswer {
   status: PairingStatus;
   picks: PairingPick[];
   detail: string;
+  /** The saved history entry (#14); null when nothing was saved (failure, limit ...). */
+  id: number | null;
+}
+/** An earlier question in the shared pairing history. */
+export interface PairingEntry {
+  id: number;
+  asked_at: string;
+  asked_by: string;
+  question: string;
+}
+/** An earlier answer, with today's locations and counts. */
+export interface SavedPairing extends PairingEntry {
+  picks: PairingPick[];
 }
 
 export const api = {
   pair: (question: string, lang: string) =>
     request<PairingAnswer>("api/pairing", { method: "POST", body: JSON.stringify({ question, lang }) }),
+  pairingHistory: () => request<PairingEntry[]>("api/pairings"),
+  savedPairing: (id: number) => request<SavedPairing>(`api/pairings/${id}`),
+  deletePairing: (id: number) => request<void>(`api/pairings/${id}`, { method: "DELETE" }),
   getStats: () => request<Stats>("api/stats"),
   health: () => request<{ status: string; version: string }>("api/health"),
   me: () => request<{ is_admin: boolean }>("api/me"),

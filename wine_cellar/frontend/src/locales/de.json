@@ -347,5 +347,11 @@
   "pairing.why": "Warum",
   "pairing.rule": "Faustregel",
   "pairing.opened": "Geöffnet",
-  "pairing.showInCellar": "Im Keller zeigen"
+  "pairing.showInCellar": "Im Keller zeigen",
+  "pairing.history": "Frühere Fragen",
+  "pairing.delete": "Frage löschen",
+  "pairing.askedBy": "Gefragt am {when} von {user}",
+  "pairing.askedAt": "Gefragt am {when}",
+  "pairing.notInCellar": "Nicht mehr im Keller",
+  "cellar.backToPairing": "Vorschläge"
 }

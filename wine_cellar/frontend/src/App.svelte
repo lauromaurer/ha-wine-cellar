@@ -5,6 +5,7 @@
   import { router } from "./lib/router.svelte";
   import PairIcon from "./lib/PairIcon.svelte";
   import PairingSheet from "./lib/PairingSheet.svelte";
+  import { closePairing, openPairing, pairingSheet } from "./lib/pairingState.svelte";
   import TabBar from "./lib/TabBar.svelte";
   import AiSettings from "./routes/AiSettings.svelte";
   import CaptureList from "./routes/CaptureList.svelte";
@@ -31,9 +32,6 @@
   /** Top-level pages (tabs) get the add button; sub-pages get a back button. */
   const onTab = $derived(route.name === "cellar" || route.name === "list" || route.name === "opened" || route.name === "drunk" || route.name === "stats");
 
-  /** The "Was passt dazu?" pop-up (module 3). */
-  let pairing = $state(false);
-
   /** The current tab's title, below the icon tab bar. */
   const TAB_TITLES = { wines: "nav.wines", cellar: "nav.cellar", opened: "opened.title", drunk: "drunk.title", stats: "nav.stats" };
 
@@ -54,7 +52,7 @@
     </a>
     <nav>
       {#if onTab}
-        <button class="icon pair" onclick={() => (pairing = true)} aria-label={t("pairing.open")} title={t("pairing.open")}>
+        <button class="icon pair" onclick={() => openPairing()} aria-label={t("pairing.open")} title={t("pairing.open")}>
           <PairIcon />
         </button>
         <a class="button primary icon" href="#/add" aria-label={t("nav.add")} title={t("nav.add")}>
@@ -75,7 +73,7 @@
   </header>
 
   <TabBar />
-  {#if pairing}<PairingSheet onclose={() => (pairing = false)} />{/if}
+  {#if pairingSheet.open}<PairingSheet entry={pairingSheet.entry} onclose={closePairing} />{/if}
   {#if onTab}<h2 class="page-title">{t(TAB_TITLES[router.tab])}</h2>{/if}
 
   {#if route.name === "cellar"}

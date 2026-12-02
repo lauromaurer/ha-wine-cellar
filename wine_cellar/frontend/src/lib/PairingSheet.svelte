@@ -2,21 +2,68 @@
   // "Was passt dazu?" (module 3): say or type what you eat, get up to three bottles from the
   // cellar with taste, why and a rule of thumb; open one or see where it lies.
   // The field gets focus at once, so the keyboard (with its dictation microphone) opens.
-  import { tick } from "svelte";
-  import { api, type PairingAnswer, type PairingPick } from "./api";
+  // Earlier questions (#14) are listed below: tap one to see its answer again (no AI call).
+  import { tick, untrack } from "svelte";
+  import { api, type PairingAnswer, type PairingEntry, type PairingPick } from "./api";
   import { i18n, t } from "./i18n.svelte";
   import { refreshOpened } from "./opened.svelte";
   import { hasChip, PAIRING_CHIPS, toggleChip } from "./pairing";
+  import { pairingSheet } from "./pairingState.svelte";
   import { go } from "./router.svelte";
   import Sheet from "./Sheet.svelte";
   import TypeDot from "./TypeDot.svelte";
+  import { formatWhen } from "./wine";
 
-  let { onclose }: { onclose: () => void } = $props();
+  /** `entry`: a saved answer to show at once (e.g. back from the Keller tab). Read once:
+   *  the pop-up is created anew each time it opens. */
+  let { entry = null, onclose }: { entry?: number | null; onclose: () => void } = $props();
+  const startEntry = untrack(() => entry);
 
   let question = $state("");
   let asking = $state(false);
   let answer = $state<PairingAnswer | null>(null);
+  /** The history entry shown; `savedMeta` is set when it is an earlier answer, not a fresh one. */
+  let currentId = $state<number | null>(null);
+  let savedMeta = $state<{ when: string; user: string } | null>(null);
+  let history = $state<PairingEntry[]>([]);
   let networkError = $state(false);
+
+  async function loadHistory(): Promise<void> {
+    try {
+      history = await api.pairingHistory();
+    } catch {
+      // The list is a convenience; asking still works without it.
+    }
+  }
+
+  async function showSaved(id: number): Promise<void> {
+    networkError = false;
+    openedHere = [];
+    try {
+      const saved = await api.savedPairing(id);
+      question = saved.question;
+      answer = { status: "ok", picks: saved.picks, detail: "", id: saved.id };
+      currentId = saved.id;
+      savedMeta = { when: formatWhen(saved.asked_at), user: saved.asked_by };
+    } catch {
+      answer = null;
+      networkError = true;
+    }
+    await tick();
+    answerEl?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  async function deleteEntry(id: number): Promise<void> {
+    history = history.filter((h) => h.id !== id);
+    if (currentId === id) currentId = null;
+    if (pairingSheet.returnTo === id) pairingSheet.returnTo = null;
+    try {
+      await api.deletePairing(id);
+    } catch {
+      await loadHistory(); // show the truth again
+    }
+  }
+
   /** Wines opened from this answer (button turns into "✓ Geöffnet"). */
   let openedHere = $state<number[]>([]);
   let opening = $state<number | null>(null);
@@ -29,6 +76,9 @@
     openedHere = [];
     try {
       answer = await api.pair(question.trim(), i18n.lang);
+      currentId = answer.id;
+      savedMeta = null;
+      if (answer.id !== null) loadHistory();
     } catch {
       answer = null;
       networkError = true;
@@ -49,8 +99,9 @@
     }
   }
 
-  function focus(node: HTMLTextAreaElement): void {
-    node.focus();
+  /** Focus the field (keyboard opens) only for a new question, not when showing an earlier answer. */
+  function focus(node: HTMLTextAreaElement, enabled: boolean): void {
+    if (enabled) node.focus();
   }
 
   async function openOne(pick: PairingPick): Promise<void> {
@@ -70,6 +121,7 @@
   }
 
   function showInCellar(pick: PairingPick): void {
+    pairingSheet.returnTo = currentId; // the Keller bar offers "↩ Vorschläge" back to this answer
     onclose();
     go(`/cellar/wine/${pick.wine_id}`);
   }
@@ -85,6 +137,10 @@
     if (pick.not_placed) places.push(t("cellar.highlightNotPlaced", { count: pick.not_placed }));
     return places.join(" · ");
   }
+
+  // Start-up (last, so every variable above exists).
+  loadHistory();
+  if (startEntry !== null) showSaved(startEntry);
 </script>
 
 <Sheet title={t("pairing.title")} {onclose}>
@@ -96,7 +152,7 @@
       onkeydown={keydown}
       placeholder={t("pairing.placeholder")}
       aria-label={t("pairing.title")}
-      use:focus
+      use:focus={startEntry === null}
     ></textarea>
     <div class="chips" role="group" aria-label={t("pairing.chips")}>
       {#each PAIRING_CHIPS as chip (chip)}
@@ -126,6 +182,9 @@
       <p class="muted status">{t("pairing.none")}</p>
     {:else if answer}
       {#if openFailed}<p class="error" role="alert">{t("error.generic")}</p>{/if}
+      {#if savedMeta}
+        <p class="muted meta">{savedMeta.user ? t("pairing.askedBy", savedMeta) : t("pairing.askedAt", savedMeta)}</p>
+      {/if}
       <ol class="picks">
         {#each answer.picks as pick (pick.wine_id)}
           {@const done = openedHere.includes(pick.wine_id)}
@@ -142,7 +201,7 @@
               <span class="title">
                 <strong>{pick.producer}</strong>
                 <span>{[pick.name, pick.vintage].filter(Boolean).join(" ")}</span>
-                <small class="muted">{where(pick)}</small>
+                <small class="muted">{pick.cellar === 0 && !done ? t("pairing.notInCellar") : where(pick)}</small>
               </span>
             </div>
             <dl>
@@ -162,6 +221,23 @@
       </ol>
     {/if}
   </div>
+
+  {#if history.length}
+    <section class="history" aria-label={t("pairing.history")}>
+      <h4>{t("pairing.history")}</h4>
+      <ul>
+        {#each history as item (item.id)}
+          <li class:current={item.id === currentId}>
+            <button class="entry" onclick={() => showSaved(item.id)}>
+              <span class="q">{item.question}</span>
+              <small class="muted">{formatWhen(item.asked_at)}{item.asked_by ? ` · ${item.asked_by}` : ""}</small>
+            </button>
+            <button class="delete" onclick={() => deleteEntry(item.id)} aria-label={t("pairing.delete")} title={t("pairing.delete")}>✕</button>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 </Sheet>
 
 <style>
@@ -196,6 +272,19 @@
   .rule { margin: 0; display: flex; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--wine-soft); font-size: 0.95rem; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .actions button { min-height: 44px; }
+  .meta { margin: 0 0 8px; font-size: 0.85rem; }
+  .history { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+  .history h4 { margin: 0 0 8px; font-size: 0.95rem; color: var(--muted); }
+  .history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .history li { display: flex; align-items: center; gap: 6px; border-radius: 10px; }
+  .history li.current { background: var(--wine-soft); }
+  .entry {
+    flex: 1; min-width: 0; display: grid; justify-content: stretch; justify-items: start; text-align: left; gap: 1px;
+    border: 0; background: none; padding: 8px 10px; min-height: 48px; font: inherit; color: inherit;
+  }
+  .entry .q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry small { font-size: 0.8rem; }
+  .delete { flex: none; width: 44px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
   .to-opened { justify-self: end; font-size: 0.9rem; color: var(--wine); }
   @media (max-width: 420px) { dl { grid-template-columns: 1fr; } dt { padding-top: 0; } }
 </style>

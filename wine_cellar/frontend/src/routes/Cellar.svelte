@@ -7,6 +7,7 @@
   import CellarBottleItem from "../lib/CellarBottleItem.svelte";
   import { t } from "../lib/i18n.svelte";
   import { refreshOpened } from "../lib/opened.svelte";
+  import { openPairing, pairingSheet } from "../lib/pairingState.svelte";
   import Sheet from "../lib/Sheet.svelte";
   import TypeDot from "../lib/TypeDot.svelte";
 
@@ -182,7 +183,12 @@
     <div class="highlight" role="status">
       <span>{t("cellar.highlight", { wine: highlighted.name })}{#if highlighted.notPlaced}
         · {t("cellar.highlightNotPlaced", { count: highlighted.notPlaced })}{/if}</span>
-      <a class="button" href="#/cellar" aria-label={t("cellar.highlightClear")} title={t("cellar.highlightClear")}>✕</a>
+      <span class="highlight-actions">
+        {#if pairingSheet.returnTo !== null}
+          <button class="back-to-pairing" onclick={() => openPairing(pairingSheet.returnTo)}>↩ {t("cellar.backToPairing")}</button>
+        {/if}
+        <a class="button" href="#/cellar" aria-label={t("cellar.highlightClear")} title={t("cellar.highlightClear")}>✕</a>
+      </span>
     </div>
   {/if}
   {#if notice}<p class="notice" role="status">{notice} <a href="#/opened">{t("nav.opened")} ›</a></p>{/if}
@@ -318,6 +324,8 @@
     padding: 6px 6px 6px 14px; border-radius: 14px; border: 1px solid var(--wine); background: var(--wine-soft); font-weight: 600;
   }
   .highlight .button { min-height: 40px; width: 40px; padding: 0; display: grid; place-items: center; }
+  .highlight-actions { display: flex; gap: 6px; flex: none; }
+  .back-to-pairing { min-height: 40px; padding: 0 12px; white-space: nowrap; }
   .circle.dim, .box.dim { opacity: 0.25; }
   .circle.hl { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--wine); }
   .hl-row .number { color: var(--wine); font-weight: 700; }

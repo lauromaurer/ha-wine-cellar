@@ -4,22 +4,27 @@ One AI call gets the dish and a compact list of the Wines with Bottles in the ce
 (open Bottles are not offered: Lauro, 2026-12-02) and picks up to three, each with
 taste, why it fits and a rule of thumb. The AI may only pick from that list; any
 other answer is dropped. Every AI problem comes back as a status, never an error.
+
+History (#14): every real answer is saved for the whole household (newest 50 kept),
+so it can be shown again without an AI call; location and counts are looked up then.
 """
 
+import json
 import re
 import sqlite3
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, StringConstraints
 
 from app.ai import AiService, AiStatus
 from app.db import Database
-from app.wines import Wine, WineType, list_wines
+from app.wines import UserHeader, Wine, WineType, get_wine, list_wines
 
 TASK_NAME = "wine cellar pairing"
 MAX_PICKS = 3
+KEEP_HISTORY = 50
 
 # Every field required, all text: see ai.py. Empty wine = no further pick.
 PAIRING_FIELDS: dict[str, str] = {}
@@ -74,6 +79,20 @@ class PairingAnswer(BaseModel):
     status: PairingStatus  # "empty" = no Bottle in the cellar, so no AI call
     picks: list[Pick]
     detail: str
+    id: int | None = None  # the saved history entry; None when nothing was saved
+
+
+class HistoryEntry(BaseModel):
+    """An earlier question, as the history list shows it."""
+
+    id: int
+    asked_at: str  # SQLite UTC "YYYY-MM-DD HH:MM:SS"
+    asked_by: str
+    question: str
+
+
+class SavedPairing(HistoryEntry):
+    picks: list[Pick]
 
 
 def _window(wine: Wine) -> str:
@@ -150,6 +169,24 @@ def _places(conn: sqlite3.Connection, wine_id: int) -> tuple[list[Place], int]:
     return places, not_placed
 
 
+def _pick(conn: sqlite3.Connection, wine: Wine, taste: str, why: str, rule: str) -> Pick:
+    places, not_placed = _places(conn, wine.id)
+    return Pick(
+        wine_id=wine.id,
+        producer=wine.producer,
+        name=wine.name,
+        vintage=wine.vintage,
+        type=wine.type,
+        label_url=wine.label_url,
+        taste=taste,
+        why=why,
+        rule=rule,
+        cellar=wine.bottle_count,
+        places=places,
+        not_placed=not_placed,
+    )
+
+
 def picks_from_answer(
     conn: sqlite3.Connection, data: dict[str, Any], wines: dict[int, Wine]
 ) -> tuple[list[Pick], bool]:
@@ -164,28 +201,53 @@ def picks_from_answer(
         number = _wine_number(raw)
         if number not in wines or any(p.wine_id == number for p in picks):
             continue
-        wine = wines[number]
-        places, not_placed = _places(conn, wine.id)
         picks.append(
-            Pick(
-                wine_id=wine.id,
-                producer=wine.producer,
-                name=wine.name,
-                vintage=wine.vintage,
-                type=wine.type,
-                label_url=wine.label_url,
-                taste=str(data.get(f"pick{i}_taste") or "").strip(),
-                why=str(data.get(f"pick{i}_why") or "").strip(),
-                rule=str(data.get(f"pick{i}_rule") or "").strip(),
-                cellar=wine.bottle_count,
-                places=places,
-                not_placed=not_placed,
+            _pick(
+                conn,
+                wines[number],
+                str(data.get(f"pick{i}_taste") or "").strip(),
+                str(data.get(f"pick{i}_why") or "").strip(),
+                str(data.get(f"pick{i}_rule") or "").strip(),
             )
         )
     return picks, named_any
 
 
-async def pair(db: Database, ai: AiService, question: str, lang: Lang) -> PairingAnswer:
+def save_answer(conn: sqlite3.Connection, question: str, lang: Lang, user: str, picks: list[Pick]) -> int:
+    """Keep a real answer for the household; only the newest KEEP_HISTORY stay."""
+    texts = [{"wine_id": p.wine_id, "taste": p.taste, "why": p.why, "rule": p.rule} for p in picks]
+    cursor = conn.execute(
+        "INSERT INTO pairing (asked_by, question, lang, picks) VALUES (?, ?, ?, ?)",
+        (user, question, lang, json.dumps(texts, ensure_ascii=False)),
+    )
+    conn.execute(
+        "DELETE FROM pairing WHERE id NOT IN (SELECT id FROM pairing ORDER BY id DESC LIMIT ?)",
+        (KEEP_HISTORY,),
+    )
+    return int(cursor.lastrowid or 0)
+
+
+def list_history(conn: sqlite3.Connection) -> list[HistoryEntry]:
+    rows = conn.execute("SELECT id, asked_at, asked_by, question FROM pairing ORDER BY id DESC")
+    return [HistoryEntry(**dict(r)) for r in rows]
+
+
+def load_saved(conn: sqlite3.Connection, entry_id: int) -> SavedPairing | None:
+    """A saved answer with today's locations and counts; Wines deleted since are left out."""
+    row = conn.execute("SELECT * FROM pairing WHERE id = ?", (entry_id,)).fetchone()
+    if row is None:
+        return None
+    picks = []
+    for text in json.loads(row["picks"]):
+        wine = get_wine(conn, int(text["wine_id"]))
+        if wine is not None:
+            picks.append(_pick(conn, wine, text["taste"], text["why"], text["rule"]))
+    return SavedPairing(
+        id=row["id"], asked_at=row["asked_at"], asked_by=row["asked_by"], question=row["question"], picks=picks
+    )
+
+
+async def pair(db: Database, ai: AiService, question: str, lang: Lang, user: str = "") -> PairingAnswer:
     with db.connect() as conn:
         wines = [w for w in list_wines(conn) if w.bottle_count > 0]
     if not wines:
@@ -199,17 +261,40 @@ async def pair(db: Database, ai: AiService, question: str, lang: Lang) -> Pairin
         return PairingAnswer(status=result.status, picks=[], detail=result.detail)
     with db.connect() as conn:
         picks, named_any = picks_from_answer(conn, result.data, {w.id: w for w in wines})
-    if named_any and not picks:
-        return PairingAnswer(status="failed", picks=[], detail=f"AI answer unusable: {result.data!r}"[:300])
-    return PairingAnswer(status="ok", picks=picks, detail="")
+        if named_any and not picks:
+            return PairingAnswer(status="failed", picks=[], detail=f"AI answer unusable: {result.data!r}"[:300])
+        entry_id = save_answer(conn, question, lang, user, picks)
+    return PairingAnswer(status="ok", picks=picks, detail="", id=entry_id)
 
 
 def build_router(db: Database, ai: AiService) -> APIRouter:
     router = APIRouter(prefix="/api")
 
     @router.post("/pairing")
-    async def pairing_route(body: PairingIn) -> PairingAnswer:
-        """Suggest up to three Wines from the cellar for a dish (one AI call)."""
-        return await pair(db, ai, body.question, body.lang)
+    async def pairing_route(body: PairingIn, user: UserHeader = "") -> PairingAnswer:
+        """Suggest up to three Wines from the cellar for a dish (one AI call); saved in the history."""
+        return await pair(db, ai, body.question, body.lang, user)
+
+    @router.get("/pairings")
+    def history_route() -> list[HistoryEntry]:
+        """Earlier questions of the household, newest first."""
+        with db.connect() as conn:
+            return list_history(conn)
+
+    @router.get("/pairings/{entry_id}")
+    def saved_route(entry_id: int) -> SavedPairing:
+        """An earlier answer again, without an AI call."""
+        with db.connect() as conn:
+            saved = load_saved(conn, entry_id)
+        if saved is None:
+            raise HTTPException(404, "unknown pairing")
+        return saved
+
+    @router.delete("/pairings/{entry_id}", status_code=204)
+    def delete_route(entry_id: int) -> Response:
+        with db.connect() as conn:
+            if conn.execute("DELETE FROM pairing WHERE id = ?", (entry_id,)).rowcount == 0:
+                raise HTTPException(404, "unknown pairing")
+        return Response(status_code=204)
 
     return router
