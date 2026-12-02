@@ -1,9 +1,10 @@
 <script lang="ts">
   // Opened tab: bottles open right now, to put back or finish; same toolbar and views
   // as the Wines tab.
-  import type { WineType } from "../lib/api";
+  import type { BottleRatingSaved, WineType } from "../lib/api";
   import BottleCards from "../lib/BottleCards.svelte";
   import BottleLine from "../lib/BottleLine.svelte";
+  import BottleRating from "../lib/BottleRating.svelte";
   import BottleTable from "../lib/BottleTable.svelte";
   import { t } from "../lib/i18n.svelte";
   import { filterBottles, placesOf, type BottleItem } from "../lib/listFilter";
@@ -38,6 +39,15 @@
   const places = $derived(placesOf(items, place));
   const shown = $derived(filterBottles(items, q, type, place));
 
+  /** A new rating goes into the list the items come from (#17). */
+  function rated(saved: BottleRatingSaved): void {
+    const b = opened.bottles.find((x) => x.id === saved.bottle_id);
+    if (!b) return;
+    b.rating = saved.rating;
+    b.rating_note = saved.note;
+    b.rated_by = saved.rated_by;
+  }
+
   const note = (b: BottleItem) =>
     b.by ? t("opened.when", { when: formatWhen(b.at), user: b.by }) : t("opened.whenNoUser", { when: formatWhen(b.at) });
 </script>
@@ -61,14 +71,17 @@
   {:else}
     <p class="muted summary">{t("list.bottleCount", { count: shown.length })}</p>
     {#if listViews.opened === "cards"}
-      <BottleCards items={shown} {note} {actions} />
+      <BottleCards items={shown} {note} {actions} onrated={rated} />
     {:else if listViews.opened === "table"}
       <BottleTable items={shown} atLabel={t("table.openedAt")} {actions} />
     {:else}
       <ul class="bottles">
         {#each shown as bottle (bottle.id)}
           <li>
-            <BottleLine {bottle} note={note(bottle)} />
+            <div class="main">
+              <BottleLine {bottle} note={note(bottle)} />
+              <BottleRating {bottle} onsaved={rated} />
+            </div>
             <div class="actions">{@render actions(bottle)}</div>
           </li>
         {/each}
@@ -85,6 +98,7 @@
     display: grid; gap: 12px; padding: 14px 16px;
     background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
   }
+  .main { display: grid; gap: 8px; min-width: 0; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   /* iPad landscape: actions beside the wine, not below it. */
   @media (min-width: 640px) {

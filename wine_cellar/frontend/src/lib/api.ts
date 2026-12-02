@@ -85,6 +85,10 @@ export interface OpenedBottle {
   country: string;
   region: string;
   label_url: string | null;
+  /** 1-5 stars, null = not rated (#17). */
+  rating: number | null;
+  rating_note: string;
+  rated_by: string;
 }
 
 /** A drunk (finished) Bottle with what the Drunk tab shows of its Wine. */
@@ -101,6 +105,10 @@ export interface DrunkBottle {
   country: string;
   region: string;
   label_url: string | null;
+  /** 1-5 stars, null = not rated (#17). */
+  rating: number | null;
+  rating_note: string;
+  rated_by: string;
 }
 
 /** A Rack (see GLOSSARY.md): numbered Rows from 1 at the top, each for `per_row` Bottles. */
@@ -353,7 +361,21 @@ export interface SavedPairing extends PairingEntry {
   picks: PairingPick[];
 }
 
+/** A Bottle's rating as saved (#17). */
+export interface BottleRatingSaved {
+  bottle_id: number;
+  rating: number | null;
+  note: string;
+  rated_by: string;
+  rated_at: string | null;
+}
+
 export const api = {
+  rateBottle: (bottleId: number, rating: number | null, note = "") =>
+    request<BottleRatingSaved>(`api/bottles/${bottleId}/rating`, {
+      method: "PUT",
+      body: JSON.stringify({ rating, note }),
+    }),
   pair: (question: string, lang: string) =>
     request<PairingAnswer>("api/pairing", { method: "POST", body: JSON.stringify({ question, lang }) }),
   pairingHistory: () => request<PairingEntry[]>("api/pairings"),

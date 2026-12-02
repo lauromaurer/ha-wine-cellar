@@ -1,8 +1,9 @@
 <script lang="ts">
   // Drunk tab: finished bottles, newest first; same toolbar and views as the Wines tab.
-  import { api, type DrunkBottle, type WineType } from "../lib/api";
+  import { api, type BottleRatingSaved, type DrunkBottle, type WineType } from "../lib/api";
   import BottleCards from "../lib/BottleCards.svelte";
   import BottleLine from "../lib/BottleLine.svelte";
+  import BottleRating from "../lib/BottleRating.svelte";
   import BottleTable from "../lib/BottleTable.svelte";
   import { t } from "../lib/i18n.svelte";
   import { filterBottles, placesOf, type BottleItem } from "../lib/listFilter";
@@ -34,6 +35,15 @@
   const places = $derived(placesOf(items, place));
   const shown = $derived(filterBottles(items, q, type, place));
 
+  /** A new rating goes into the list the items come from (#17). */
+  function rated(saved: BottleRatingSaved): void {
+    const b = bottles.find((x) => x.id === saved.bottle_id);
+    if (!b) return;
+    b.rating = saved.rating;
+    b.rating_note = saved.note;
+    b.rated_by = saved.rated_by;
+  }
+
   const note = (b: BottleItem) =>
     b.by ? t("drunk.when", { when: formatWhen(b.at), user: b.by }) : t("drunk.whenNoUser", { when: formatWhen(b.at) });
 </script>
@@ -51,13 +61,16 @@
   {:else}
     <p class="muted summary">{t("list.bottleCount", { count: shown.length })}</p>
     {#if listViews.drunk === "cards"}
-      <BottleCards items={shown} {note} />
+      <BottleCards items={shown} {note} onrated={rated} />
     {:else if listViews.drunk === "table"}
       <BottleTable items={shown} atLabel={t("table.finishedAt")} />
     {:else}
       <ul class="bottles">
         {#each shown as bottle (bottle.id)}
-          <li><BottleLine {bottle} note={note(bottle)} /></li>
+          <li>
+            <BottleLine {bottle} note={note(bottle)} />
+            <BottleRating {bottle} onsaved={rated} />
+          </li>
         {/each}
       </ul>
     {/if}
@@ -68,5 +81,5 @@
   .empty { text-align: center; padding: 48px 0; }
   .summary { font-size: 0.9rem; margin: 0 0 8px; }
   .bottles { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-  li { padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+  li { display: grid; gap: 8px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 </style>

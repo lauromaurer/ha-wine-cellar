@@ -353,5 +353,14 @@
   "pairing.askedBy": "Gefragt am {when} von {user}",
   "pairing.askedAt": "Gefragt am {when}",
   "pairing.notInCellar": "Nicht mehr im Keller",
-  "cellar.backToPairing": "Vorschläge"
+  "cellar.backToPairing": "Vorschläge",
+  "rating.label": "Bewertung",
+  "rating.stars": "{count} {count|Stern|Sterne}",
+  "rating.none": "Nicht bewertet",
+  "rating.addNote": "Notiz",
+  "rating.editNote": "Notiz ändern",
+  "rating.note": "Notiz zur Bewertung",
+  "rating.notePlaceholder": "z. B. noch jung, in 3 Jahren nochmals",
+  "rating.by": "bewertet von {user}",
+  "table.rating": "Bewertung"
 }

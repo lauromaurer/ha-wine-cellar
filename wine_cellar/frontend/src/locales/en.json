@@ -353,5 +353,14 @@
   "pairing.askedBy": "Asked {when} by {user}",
   "pairing.askedAt": "Asked {when}",
   "pairing.notInCellar": "No longer in the cellar",
-  "cellar.backToPairing": "Suggestions"
+  "cellar.backToPairing": "Suggestions",
+  "rating.label": "Rating",
+  "rating.stars": "{count} {count|star|stars}",
+  "rating.none": "Not rated",
+  "rating.addNote": "Note",
+  "rating.editNote": "Edit note",
+  "rating.note": "Note on the rating",
+  "rating.notePlaceholder": "e.g. still young, try again in 3 years",
+  "rating.by": "rated by {user}",
+  "table.rating": "Rating"
 }

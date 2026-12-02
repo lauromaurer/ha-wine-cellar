@@ -1,6 +1,8 @@
 <script lang="ts">
   // Opened and Drunk tabs, cards view: a grid with a large label photo per bottle.
   import type { Snippet } from "svelte";
+  import type { BottleRatingSaved } from "./api";
+  import BottleRating from "./BottleRating.svelte";
   import type { BottleItem } from "./listFilter";
   import TypeDot from "./TypeDot.svelte";
 
@@ -10,8 +12,10 @@
     note: (item: BottleItem) => string;
     /** Buttons under the card (Opened tab). */
     actions?: Snippet<[BottleItem]>;
+    /** Given: each card has stars to rate the Bottle (#17). */
+    onrated?: (saved: BottleRatingSaved) => void;
   }
-  let { items, note, actions }: Props = $props();
+  let { items, note, actions, onrated }: Props = $props();
 </script>
 
 <ul class="cards">
@@ -32,6 +36,7 @@
           <small class="muted">{note(item)}</small>
         </span>
       </a>
+      {#if onrated}<div class="rate"><BottleRating bottle={item} onsaved={onrated} /></div>{/if}
       {#if actions}<div class="actions">{@render actions(item)}</div>{/if}
     </li>
   {/each}
@@ -43,7 +48,7 @@
     display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   }
   li {
-    display: grid; grid-template-rows: 1fr auto; overflow: hidden;
+    display: grid; grid-template-rows: 1fr auto auto; overflow: hidden;
     background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
   }
   a { display: grid; grid-template-rows: auto 1fr; color: inherit; text-decoration: none; min-width: 0; }
@@ -55,5 +60,7 @@
   .text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* One button per row: "Zurücklegen" / "Ausgetrunken" do not fit side by side on a card. */
   .actions { display: grid; gap: 6px; padding: 0 8px 8px; }
+  .rate { padding: 0 6px 8px; }
+  .rate :global(.star) { width: 26px; height: 32px; font-size: 22px; }
   .actions :global(button) { padding: 0 6px; min-height: 40px; font-size: 0.9rem; }
 </style>

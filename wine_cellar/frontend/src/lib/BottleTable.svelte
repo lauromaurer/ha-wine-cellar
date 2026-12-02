@@ -5,6 +5,7 @@
   import { t } from "./i18n.svelte";
   import { sortBottles, type BottleItem, type BottleSortKey } from "./listFilter";
   import { go } from "./router.svelte";
+  import StarRating from "./StarRating.svelte";
   import TypeDot from "./TypeDot.svelte";
   import { formatWhen } from "./wine";
 
@@ -25,7 +26,7 @@
     if (key === column) ascending = !ascending;
     else {
       key = column;
-      ascending = column !== "at"; // dates: newest first
+      ascending = column !== "at" && column !== "rating"; // dates newest, ratings best first
     }
   }
 
@@ -38,6 +39,7 @@
     { key: "region", wide: true },
     { key: "at" },
     { key: "by", wide: true },
+    { key: "rating" },
   ];
   const label = (k: BottleSortKey) => (k === "at" ? atLabel : t(`table.${k}`));
 </script>
@@ -70,6 +72,7 @@
           <td class="wide">{[item.region, item.country].filter(Boolean).join(", ")}</td>
           <td>{formatWhen(item.at)}</td>
           <td class="wide">{item.by}</td>
+          <td><StarRating value={item.rating} readonly size={14} /></td>
           {#if actions}
             <!-- Buttons must not also open the wine. -->
             <td class="actions" onclick={(e) => e.stopPropagation()}>{@render actions(item)}</td>

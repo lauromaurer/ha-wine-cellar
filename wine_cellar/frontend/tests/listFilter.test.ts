@@ -5,7 +5,8 @@ import { filterBottles, matchesPlace, matchesText, placesOf, sortBottles, type B
 function bottle(over: Partial<BottleItem>): BottleItem {
   return {
     id: 1, wine_id: 1, size_ml: 750, producer: "Gantenbein", name: "Pinot Noir", vintage: 2021, type: "red",
-    country: "Schweiz", region: "Graubünden", label_url: null, at: "2026-05-01 18:00:00", by: "Lauro", ...over,
+    country: "Schweiz", region: "Graubünden", label_url: null, at: "2026-05-01 18:00:00", by: "Lauro",
+    rating: null, rating_note: "", rated_by: "", ...over,
   };
 }
 
@@ -63,4 +64,9 @@ test("filterBottles combines search, type and place", () => {
   assert.deepEqual(filterBottles(items, "", "white", "").map((b) => b.id), [2, 3]);
   assert.deepEqual(filterBottles(items, "", "white", "Schweiz").map((b) => b.id), [2]);
   assert.deepEqual(filterBottles(items, "gaja", null, "").map((b) => b.id), [3]);
+});
+
+test("sorting by rating: best first, unrated bottles last", () => {
+  const items = [bottle({ id: 1, rating: 3 }), bottle({ id: 2, rating: null }), bottle({ id: 3, rating: 5 })];
+  assert.deepEqual(sortBottles(items, "rating", false).map((b) => b.id), [3, 1, 2]);
 });

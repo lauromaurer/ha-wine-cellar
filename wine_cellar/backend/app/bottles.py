@@ -1,13 +1,14 @@
 """Bottle state: open a Bottle, put it back or finish it, and record an Event each time.
 
 States (see GLOSSARY.md): 'cellar' -> 'opened' -> 'drunk'; 'opened' -> 'cellar' (put back).
+An opened or drunk Bottle can be rated: 1-5 stars and a note, one rating per Bottle (#17).
 """
 
 import sqlite3
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.cellar import LayoutRefused, LocationIn, place_bottle
 from app.db import Database
@@ -43,6 +44,9 @@ class OpenedBottle(BaseModel):
     country: str
     region: str
     label_url: str | None
+    rating: int | None  # 1-5 stars, None = not rated
+    rating_note: str
+    rated_by: str
 
 
 class DrunkBottle(BaseModel):
@@ -60,6 +64,9 @@ class DrunkBottle(BaseModel):
     country: str
     region: str
     label_url: str | None
+    rating: int | None  # 1-5 stars, None = not rated
+    rating_note: str
+    rated_by: str
 
 
 # What each event does to the location (ADR 0003). In an UPDATE the right-hand sides
@@ -132,7 +139,8 @@ def bottle_exists(conn: sqlite3.Connection, bottle_id: int) -> bool:
 def list_opened(conn: sqlite3.Connection) -> list[OpenedBottle]:
     rows = conn.execute(
         """SELECT b.id, b.wine_id, b.size_ml, b.opened_at, b.opened_by,
-                  w.producer, w.name, w.vintage, w.type, w.country, w.region, w.label_image
+                  w.producer, w.name, w.vintage, w.type, w.country, w.region, w.label_image,
+                  b.rating, b.rating_note, b.rated_by
            FROM bottle b JOIN wine w ON w.id = b.wine_id
            WHERE b.state = 'opened' ORDER BY b.opened_at DESC, b.id DESC"""
     )
@@ -148,7 +156,8 @@ def list_drunk(conn: sqlite3.Connection) -> list[DrunkBottle]:
     """Finished Bottles, newest first; when and by whom comes from the 'finished' Event."""
     rows = conn.execute(
         """SELECT b.id, b.wine_id, b.size_ml, e.at AS finished_at, e.by_user AS finished_by,
-                  w.producer, w.name, w.vintage, w.type, w.country, w.region, w.label_image
+                  w.producer, w.name, w.vintage, w.type, w.country, w.region, w.label_image,
+                  b.rating, b.rating_note, b.rated_by
            FROM bottle b
            JOIN wine w ON w.id = b.wine_id
            JOIN event e ON e.id = (SELECT MAX(id) FROM event
@@ -161,6 +170,44 @@ def list_drunk(conn: sqlite3.Connection) -> list[DrunkBottle]:
         data["label_url"] = label_url(data["wine_id"], data.pop("label_image"))
         result.append(DrunkBottle.model_validate(data))
     return result
+
+
+class RatingIn(BaseModel):
+    rating: int | None = Field(ge=1, le=5)  # None removes the rating (and its note)
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+
+
+class BottleRating(BaseModel):
+    bottle_id: int
+    rating: int | None
+    note: str
+    rated_by: str
+    rated_at: str | None
+
+
+def rate_bottle(conn: sqlite3.Connection, bottle_id: int, rating: RatingIn, user: str) -> BottleRating:
+    """Set or remove a Bottle's rating; only opened or drunk Bottles (someone tasted it)."""
+    row = conn.execute("SELECT state FROM bottle WHERE id = ?", (bottle_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, "bottle not found")
+    if row["state"] == "cellar":
+        raise HTTPException(409, "only an opened or drunk bottle can be rated")
+    if rating.rating is None:
+        conn.execute(
+            "UPDATE bottle SET rating = NULL, rating_note = '', rated_by = '', rated_at = NULL WHERE id = ?",
+            (bottle_id,),
+        )
+    else:
+        conn.execute(
+            """UPDATE bottle SET rating = ?, rating_note = ?, rated_by = ?, rated_at = CURRENT_TIMESTAMP
+               WHERE id = ?""",
+            (rating.rating, rating.note, user, bottle_id),
+        )
+    saved = conn.execute(
+        "SELECT id AS bottle_id, rating, rating_note AS note, rated_by, rated_at FROM bottle WHERE id = ?",
+        (bottle_id,),
+    ).fetchone()
+    return BottleRating(**dict(saved))
 
 
 def build_router(db: Database) -> APIRouter:
@@ -212,5 +259,11 @@ def build_router(db: Database) -> APIRouter:
     @router.post("/bottles/{bottle_id}/finish")
     def finish_route(bottle_id: int, user: UserHeader = "") -> list[OpenedBottle]:
         return bottle_action(bottle_id, "finished", user)
+
+    @router.put("/bottles/{bottle_id}/rating")
+    def rating_route(bottle_id: int, body: RatingIn, user: UserHeader = "") -> BottleRating:
+        """Rate an opened or drunk Bottle; the last rating counts. rating null removes it."""
+        with db.connect() as conn:
+            return rate_bottle(conn, bottle_id, body, user)
 
     return router

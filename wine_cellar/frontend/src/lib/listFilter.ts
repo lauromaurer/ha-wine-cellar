@@ -20,6 +20,9 @@ export interface BottleItem extends Placed {
   /** SQLite UTC "YYYY-MM-DD HH:MM:SS", so it also sorts as text. */
   at: string;
   by: string;
+  rating: number | null;
+  rating_note: string;
+  rated_by: string;
 }
 
 /**
@@ -65,7 +68,7 @@ export function matchesText(
   return words.every((w) => haystack.includes(w));
 }
 
-export type BottleSortKey = "type" | "producer" | "name" | "vintage" | "region" | "at" | "by";
+export type BottleSortKey = "type" | "producer" | "name" | "vintage" | "region" | "at" | "by" | "rating";
 
 const TYPE_ORDER: WineType[] = ["red", "white", "rose", "sparkling", "sweet"];
 
@@ -75,6 +78,7 @@ function sortValue(b: BottleItem, key: BottleSortKey): string | number | null {
     case "vintage": return b.vintage;
     case "region": return [b.region, b.country].filter(Boolean).join(", ").toLocaleLowerCase();
     case "at": return b.at;
+    case "rating": return b.rating;
     default: return b[key].toLocaleLowerCase();
   }
 }
