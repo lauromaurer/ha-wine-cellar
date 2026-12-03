@@ -1,4 +1,4 @@
-# Weinkeller / Wine Cellar for Home Assistant
+# <img src="wine_cellar/icon.png" width="44" height="44" alt="" align="top"> Weinkeller / Wine Cellar for Home Assistant
 
 Keep track of your home wine cellar inside Home Assistant: what you have, **where it lies**,
 when it is ready to drink, and **which bottle goes with tonight's dinner**. Made for a
