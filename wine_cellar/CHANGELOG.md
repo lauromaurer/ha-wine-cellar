@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0b1 (beta)
+
+Settings, backup and info.
+
+- Settings (gear, administrators) now have tabs: AI, Data, Info. The system check moved to the AI tab
+- Switch "Use AI" off: the app makes no AI calls at all; wines are captured by hand, AI actions are
+  hidden and the pairing button is greyed out with an explanation
+- Data: download a ZIP backup (wines, bottles, ratings, history, label photos, AI settings; never
+  the API key) or an Excel list (wines and bottles)
+- Data: restore a ZIP backup of this app. It is checked first; the current state is saved as a
+  safety copy before everything is replaced. Your API key stays
+- Info for everyone (tap the version at the bottom): version, GitHub links and this changelog
+- Statistics: the chosen country now sits right under the map, with ✕ to undo it
+- The pairing pop-up closes when you go to another page
+
 ## 0.5.0b1 (beta)
 
 Ratings and cellar value (module 4).
