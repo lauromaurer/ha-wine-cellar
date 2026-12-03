@@ -6,7 +6,7 @@ wall-mounted kitchen tablet and the phone in your pocket, in German and English.
 
 <p align="center"><img src="docs/screenshots/wines.png" width="760" alt="The Wines tab: label photos as cards, with type, drinking window and country filters"></p>
 
-> Status: **0.6.0 beta**. Works day to day; details may still change before 1.0.
+> Status: **1.0.0**, stable and in daily use.
 > All screenshots show a made-up demo cellar (fictional wineries and labels).
 
 ## What it does

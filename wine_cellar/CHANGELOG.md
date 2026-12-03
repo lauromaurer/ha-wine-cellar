@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.0
+
+First stable version. Everything from the betas, now in daily use:
+
+- Capture wines by photo (the AI reads the label and writes a profile) or by hand; quick
+  capture for many bottles; duplicates are recognised
+- Cellar view with racks and boxes like the real ones; place, move and find bottles
+- Wines, Opened and Drunk tabs with search, filters (type, drinking window, country, stars)
+  and list, cards or table view
+- "What goes with it?": up to three bottles from your cellar for a dish, with taste, why and a
+  rule of thumb; earlier questions stay available
+- Ratings (stars and a note) per bottle; statistics with map and cellar value
+- Settings: choose or switch off the AI, ZIP backup and restore, Excel export, info and changelog
+- App store icon and logo
+
 ## 0.6.0b1 (beta)
 
 Settings, backup and info.
